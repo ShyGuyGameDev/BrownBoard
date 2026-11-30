@@ -1,4 +1,4 @@
-// Renders scripts/og-image.html to public/og-image.png (the link-preview card).
+// Renders scripts/og-image.html to public/chromatic-preview.png (the link-preview card).
 // Run: npx electron scripts/render-og-image.cjs
 const { app, BrowserWindow } = require('electron')
 const fs = require('fs')
@@ -12,6 +12,6 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(__dirname, 'og-image.html'))
   await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)')
   const image = (await win.webContents.capturePage()).resize({ width: WIDTH, height: HEIGHT, quality: 'best' })
-  fs.writeFileSync(path.join(__dirname, '../public/og-image.png'), image.toPNG())
+  fs.writeFileSync(path.join(__dirname, '../public/chromatic-preview.png'), image.toPNG())
   app.quit()
 })
