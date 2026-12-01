@@ -715,10 +715,12 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
             paddingLeft: isElectron && isMac ? 84 : undefined,
           }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          {/* gap-4 here matches the header's gap-4, so logo → name and
+              name → view tabs are the same distance apart. */}
+          <div className="flex min-w-0 items-center gap-4">
             {isGuest ? (
               <>
-                <img src="/brownboard-mark.svg" alt="" className="dv-logo h-6 w-6 shrink-0" />
+                <img src="/brownboard-mark.svg" alt="" className="dv-logo h-8 w-8 shrink-0" />
                 <button
                   className="dv-btn ghost dv-no-drag shrink-0"
                   title="Leave this room"
@@ -768,7 +770,7 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
             )}
           </div>
 
-          <div className="dv-seg dv-no-drag ml-2" role="tablist">
+          <div className="dv-seg dv-no-drag" role="tablist">
             <button
               role="tab"
               aria-selected={page === 'board'}

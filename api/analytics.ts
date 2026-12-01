@@ -54,11 +54,13 @@ async function optional<T>(name: string, promise: Promise<T>): Promise<T | null>
 
 async function visitStats(range: number): Promise<unknown> {
   const url = process.env.VITE_SUPABASE_URL
-  const key = process.env.VITE_SUPABASE_ANON_KEY
-  if (!url || !key) throw new Error('VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is not set')
+  // Server-only key: site_visit_stats isn't callable with the public anon key.
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error('VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set')
   const res = await fetch(`${url}/rest/v1/rpc/site_visit_stats`, {
     method: 'POST',
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    // apikey alone works for both the legacy service_role JWT and the newer sb_secret_ keys.
+    headers: { apikey: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_days: range }),
     signal: AbortSignal.timeout(8000),
   })

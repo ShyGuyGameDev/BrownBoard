@@ -1442,9 +1442,11 @@ div.dv-person {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-left: -4px;
+  /* 2px of hover area around the 32px mark; the negative margins keep that
+     area from adding to the spacing, so the header gap is the visible gap. */
+  width: 36px;
+  height: 36px;
+  margin: 0 -2px;
   padding: 0;
   border: 0;
   border-radius: var(--dv-radius-lg);
@@ -1455,8 +1457,9 @@ div.dv-person {
     transform var(--dv-dur-fast);
 }
 .dv-home-logo img {
-  width: 24px;
-  height: 24px;
+  /* Same size as the logo on the home page (Brand in onboarding.tsx). */
+  width: 32px;
+  height: 32px;
 }
 .dv-home-logo:hover {
   background: var(--dv-panel-2);
@@ -1471,11 +1474,11 @@ div.dv-person {
 .dv-home-logo.mobile {
   width: 44px;
   height: 44px;
-  margin-left: 0;
+  margin: 0;
 }
 .dv-home-logo.mobile img {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 .dv-header-name.editable {
