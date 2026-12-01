@@ -5,6 +5,7 @@ import { supabase } from './supabase'
 
 const linkSchema = z.object({
   kind: z.enum(['task', 'drawing']),
+  pin: z.boolean().optional(),
   id: z.string(),
   label: z.string(),
 })
@@ -32,7 +33,8 @@ export const newTab = (title: string) => ({
   html: '',
 })
 export const sameTarget = (a: DocLink, b: DocLink) => a.kind === b.kind && a.id === b.id
-export const DocumentIndex = createContext<RoomDocument[]>([])
+type DocumentSummary = Pick<RoomDocument, 'id' | 'title' | 'links'>
+export const DocumentIndex = createContext<DocumentSummary[]>([])
 
 // An inert template plus a formatting-only allowlist keeps the saved rich text portable.
 // Copy only text and known HTML elements. Never copy attributes, URLs or embedded content.
@@ -79,6 +81,18 @@ type LiveEdit = z.infer<typeof liveEditSchema>
 
 export class DocumentStore {
   docs: RoomDocument[] = []
+  private summaries: DocumentSummary[] = []
+  get index() {
+    if (
+      this.summaries.length !== this.docs.length ||
+      this.docs.some((d, i) => {
+        const prev = this.summaries[i]
+        return d.id !== prev.id || d.title !== prev.title || d.links !== prev.links
+      })
+    )
+      this.summaries = this.docs.map(({ id, title, links }) => ({ id, title, links }))
+    return this.summaries
+  }
   pending = new Set<string>()
   errors = new Map<string, string>()
   loadError = ''

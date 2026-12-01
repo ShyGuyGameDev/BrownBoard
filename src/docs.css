@@ -305,3 +305,116 @@
   padding: 1px 5px;
   border-radius: 4px 4px 4px 0;
 }
+
+.doc-actions,
+.doc-tool-group,
+.doc-inline-picker > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.doc-actions,
+.doc-heading {
+  flex-wrap: wrap;
+}
+.doc-heading input {
+  min-width: min(190px, 100%);
+}
+.doc-toolbar {
+  display: flex;
+  gap: 5px;
+  padding: 6px 10px;
+  flex: none;
+  align-items: stretch;
+}
+.doc-tool-group {
+  flex: 1 0 auto;
+  justify-content: space-evenly;
+  gap: 2px;
+  padding-inline: 4px;
+  border-right: 1px solid var(--dv-border);
+}
+.doc-tool-group:last-child {
+  border: 0;
+}
+.doc-tool-group button {
+  flex: 1;
+  min-width: 34px;
+  width: auto;
+  gap: 4px;
+}
+.doc-tool-group span {
+  font-size: 12px;
+}
+.doc-toolbar select {
+  max-width: 110px;
+}
+.doc-card-badges {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.doc-card-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--dv-radius-md);
+  color: var(--dv-accent);
+  background: var(--dv-accent-soft);
+  font-size: 12px;
+  text-align: left;
+}
+.doc-card-badge span,
+.doc-backlinks .dv-btn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-card-badge svg {
+  flex: none;
+}
+.doc-backlinks {
+  max-width: 100%;
+}
+.doc-inline-picker {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  width: 100%;
+  max-height: 230px;
+  overflow: auto;
+  background: var(--dv-panel-2);
+  border-radius: var(--dv-radius-md);
+}
+.doc-inline-picker input {
+  flex: 1;
+  min-width: 0;
+}
+.doc-inline-picker > span,
+.doc-picker > span {
+  font-size: 13px;
+  color: var(--dv-muted);
+  padding: 6px;
+}
+.doc-canvas-links:has(.doc-inline-picker) {
+  width: min(320px, 85vw);
+  max-height: 45%;
+}
+@media (max-width: 700px) {
+  .doc-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .doc-tool-group {
+    flex: none;
+  }
+  .doc-actions {
+    width: 100%;
+  }
+  .doc-actions button {
+    flex: 1;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}

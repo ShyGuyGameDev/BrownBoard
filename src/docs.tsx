@@ -1,7 +1,16 @@
 import { useRoom } from './lib/room-context'
-import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from 'react'
-import { FileText, Link2, Plus, X } from 'lucide-react'
-import { bus } from './lib/bus'
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { FileText, ListTodo, PenTool, Pencil, Plus, X } from 'lucide-react'
+import { bus, toast } from './lib/bus'
 import {
   DocumentIndex,
   DocumentStore,
@@ -34,13 +43,26 @@ export function DocumentsProvider({ children, userId }: { children: ReactNode; u
     for (const id of store.pending) void store.save(id)
     const off = on('docs:changed', () => void store.load())
     const offEdit = on('docs:edit', (update) => store.receive(update))
+    const attach = bus.on('docs:attach', ({ id, target }: { id: string; target: DocLink }) => {
+      const doc = store.docs.find((d) => d.id === id)
+      if (doc && !doc.links.some((l) => sameTarget(l, target)))
+        store.edit({ ...doc, links: [...doc.links, target] })
+    })
+    const follow = bus.on('docs:follow-pin', (id: string) => {
+      const doc = store.docs.find((d) => d.links.some((l) => l.kind === 'drawing' && l.id === id))
+      if (!doc) return toast('This pin has no linked document.')
+      bus.emit('nav', 'docs')
+      bus.emit('docs:open', { id: doc.id })
+    })
     return () => {
+      attach()
+      follow()
       off()
       offEdit()
     }
   }, [store, on, status])
   return (
-    <DocumentIndex.Provider value={store.docs}>
+    <DocumentIndex.Provider value={store.index}>
       <StoreContext.Provider value={{ store }}>{children}</StoreContext.Provider>
     </DocumentIndex.Provider>
   )
@@ -49,38 +71,50 @@ export function DocumentsProvider({ children, userId }: { children: ReactNode; u
 export function Docs({ active = true }: { active?: boolean }) {
   const { store } = useContext(StoreContext)!
 
+  const titleInput = useRef<HTMLInputElement>(null)
   const [docId, selectDoc] = useState('')
-  const [tabId, selectTab] = useState('')
-  const [target, setTarget] = useState<DocLink | null>(null)
+  const [sections, setSections] = useState<Record<string, string>>({})
+  const [renamingTab, setRenamingTab] = useState(false)
+  const [kind, setKind] = useState<DocLink['kind']>('task')
   const [options, setOptions] = useState<DocLink[] | null>(null)
   const [search, setSearch] = useState('')
   const doc = store.docs.find((d) => d.id === docId) ?? store.docs[0]
-  const tab = doc?.tabs.find((t) => t.id === tabId) ?? doc?.tabs[0]
-  const open = (id: string) => {
+  const tab = doc?.tabs.find((t) => t.id === sections[doc.id]) ?? doc?.tabs[0]
+  const selectTab = (id: string) => {
+    if (doc) setSections((prev) => ({ ...prev, [doc.id]: id }))
+  }
+  const open = useCallback((id: string) => {
     selectDoc(id)
-    selectTab('')
     setOptions(null)
-  }
-  useEffect(
-    () =>
-      bus.on('docs:open', ({ id, target }: { id?: string; target?: DocLink }) => {
-        if (id) open(id)
-        setTarget(target ?? null)
-      }),
-    [],
+    setRenamingTab(false)
+  }, [])
+  const create = useCallback(
+    (target?: DocLink) => {
+      const d = {
+        id: crypto.randomUUID(),
+        revision: 0,
+        title: 'Untitled document',
+        tabs: [newTab('Overview')],
+        links: target ? [target] : [],
+      }
+      store.edit(d)
+      open(d.id)
+      requestAnimationFrame(() => {
+        const input = titleInput.current
+        input?.focus()
+        input?.select()
+      })
+    },
+    [store, open],
   )
-  const create = () => {
-    const d = {
-      id: crypto.randomUUID(),
-      revision: 0,
-      title: 'Untitled document',
-      tabs: [newTab('Overview')],
-      links: target ? [target] : [],
+  useEffect(() => {
+    const off = bus.on('docs:open', ({ id }: { id: string }) => open(id))
+    const newLinked = bus.on('docs:create-linked', (target: DocLink) => create(target))
+    return () => {
+      off()
+      newLinked()
     }
-    store.edit(d)
-    open(d.id)
-    setTarget(null)
-  }
+  }, [create, open])
   const patch = (values: Partial<RoomDocument>) => {
     const current = store.docs.find((d) => d.id === doc?.id)
     if (current) store.edit({ ...current, ...values })
@@ -94,7 +128,6 @@ export function Docs({ active = true }: { active?: boolean }) {
   const link = (l: DocLink) => {
     if (doc && !doc.links.some((other) => sameTarget(l, other))) patch({ links: [...doc.links, l] })
     setOptions(null)
-    setTarget(null)
   }
   const openTarget = (l: DocLink) => {
     bus.emit('nav', l.kind === 'task' ? 'board' : 'canvas')
@@ -107,10 +140,10 @@ export function Docs({ active = true }: { active?: boolean }) {
         <header>
           <h2>Documents</h2>
           <button
-            className="dv-icon"
+            className="dv-iconbtn"
             aria-label="New document"
             title="New document"
-            onClick={create}
+            onClick={() => create()}
           >
             <Plus size={18} />
           </button>
@@ -133,26 +166,20 @@ export function Docs({ active = true }: { active?: boolean }) {
             </button>
           </div>
         )}
-        {target && (
-          <div className="doc-notice">
-            Link “{target.label}” to {doc ? 'the selected document' : 'a new document'}.
-            {doc && (
-              <button className="dv-btn" onClick={() => link(target)}>
-                Link here
-              </button>
-            )}
-            <button className="dv-btn" onClick={create}>
-              New document
-            </button>
-            <button className="dv-icon" aria-label="Cancel linking" onClick={() => setTarget(null)}>
-              <X size={16} />
-            </button>
-          </div>
-        )}
         {doc && tab ? (
           <>
             <header className="doc-heading">
               <input
+                ref={titleInput}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    e.currentTarget
+                      .closest('.doc-main')
+                      ?.querySelector<HTMLElement>('[contenteditable]')
+                      ?.focus()
+                  }
+                }}
                 aria-label="Document title"
                 maxLength={160}
                 placeholder="Untitled document"
@@ -166,17 +193,43 @@ export function Docs({ active = true }: { active?: boolean }) {
                     ? 'Saving…'
                     : 'Saved'}
               </span>
-              <button
-                className="dv-btn"
-                onClick={() => {
-                  if (options) return setOptions(null)
-                  setSearch('')
-                  bus.emit('docs:list-targets', (items: DocLink[]) => setOptions(items))
-                }}
-              >
-                <Link2 size={14} />
-                Link item
-              </button>
+              <div className="doc-actions">
+                <button
+                  className="dv-btn"
+                  onClick={() => {
+                    bus.emit('nav', 'canvas')
+                    bus.emit('canvas:pin-document', {
+                      title: doc.title || 'Untitled document',
+                      links: doc.links,
+                      done: (target: DocLink) => bus.emit('docs:attach', { id: doc.id, target }),
+                    })
+                  }}
+                >
+                  <PenTool size={15} />
+                  {doc.links.some((l) => l.pin) ? 'Show on canvas' : 'Pin to canvas'}
+                </button>
+                {(['task', 'drawing'] as const).map((k) => (
+                  <button
+                    key={k}
+                    className="dv-btn"
+                    aria-expanded={!!options && kind === k}
+                    onClick={() => {
+                      if (options && kind === k) return setOptions(null)
+                      setSearch('')
+                      setKind(k)
+                      bus.emit('docs:list-targets', (items: DocLink[]) =>
+                        setOptions(
+                          items.filter(
+                            (l) => l.kind === k && !doc.links.some((other) => sameTarget(l, other)),
+                          ),
+                        ),
+                      )
+                    }}
+                  >
+                    {k === 'task' ? <ListTodo size={15} /> : <PenTool size={15} />}Link {k}
+                  </button>
+                ))}
+              </div>
             </header>
             {store.errors.has(doc.id) && (
               <div className="doc-notice" role="alert">
@@ -190,12 +243,17 @@ export function Docs({ active = true }: { active?: boolean }) {
               </div>
             )}
             {options && (
-              <div className="doc-picker">
+              <div
+                className="doc-picker"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setOptions(null)
+                }}
+              >
                 <input
                   className="dv-input"
                   autoFocus
-                  aria-label="Find a task or drawing"
-                  placeholder="Find a task or drawing…"
+                  aria-label={kind === 'task' ? 'Find a task' : 'Find a drawing'}
+                  placeholder={kind === 'task' ? 'Search tasks…' : 'Search drawings…'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -208,7 +266,16 @@ export function Docs({ active = true }: { active?: boolean }) {
                       {l.kind === 'task' ? 'Board' : 'Canvas'} · {l.label}
                     </button>
                   ))}
-                {!options.length && <span>No tasks or drawings in this room yet.</span>}
+                {!options.some((l) =>
+                  (l.kind + ' ' + l.label).toLowerCase().includes(search.toLowerCase()),
+                ) && (
+                  <span>
+                    No matching {kind === 'task' ? 'tasks' : 'drawings'} available to link.
+                  </span>
+                )}
+                <button className="dv-btn" onClick={() => setOptions(null)}>
+                  Close
+                </button>
               </div>
             )}
             {!!doc.links.length && (
@@ -238,7 +305,10 @@ export function Docs({ active = true }: { active?: boolean }) {
                   key={t.id}
                   role="tab"
                   aria-selected={t.id === tab.id}
-                  onClick={() => selectTab(t.id)}
+                  onClick={() => {
+                    selectTab(t.id)
+                    setRenamingTab(false)
+                  }}
                 >
                   {t.title || 'Untitled tab'}
                 </button>
@@ -255,16 +325,31 @@ export function Docs({ active = true }: { active?: boolean }) {
               >
                 <Plus size={15} />
               </button>
+              <button
+                aria-label="Rename selected tab"
+                title="Rename selected tab"
+                onClick={() => setRenamingTab(true)}
+              >
+                <Pencil size={14} />
+              </button>
             </div>
-            <div className="doc-section-heading">
-              <input
-                aria-label="Tab title"
-                placeholder="Untitled tab"
-                maxLength={120}
-                value={tab.title}
-                onChange={(e) => patchTab({ title: e.target.value })}
-              />
-            </div>
+            {renamingTab && (
+              <div className="doc-section-heading">
+                <input
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  aria-label="Tab title"
+                  placeholder="Untitled tab"
+                  maxLength={120}
+                  value={tab.title}
+                  onChange={(e) => patchTab({ title: e.target.value })}
+                  onBlur={() => setRenamingTab(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === 'Escape') setRenamingTab(false)
+                  }}
+                />
+              </div>
+            )}
             <DocumentEditor
               key={doc.id + tab.id}
               html={tab.html}
@@ -285,7 +370,7 @@ export function Docs({ active = true }: { active?: boolean }) {
                   : 'Loading documents…'}
             </h2>
             {store.loaded && (
-              <button className="dv-btn primary" onClick={create}>
+              <button className="dv-btn primary" onClick={() => create()}>
                 <Plus size={16} aria-hidden="true" />
                 Create document
               </button>

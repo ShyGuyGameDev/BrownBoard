@@ -26,6 +26,7 @@ import { supabase } from './lib/supabase'
 import { colorFor } from './lib/room-links'
 import { useRoom, type Peer } from './lib/room-context'
 import { inkOn } from './lib/highlight'
+import { DocumentLinks } from './doc-links'
 import { CardLinks } from './card-links'
 import { type CardLink, linkedCards } from './lib/card-links'
 import { bus, getCardLinks, getLinkCounts, isTyping, toast, undoToast, withUploadFeedback } from './lib/bus'
@@ -3366,6 +3367,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
                             )}
                           </div>
                         )}
+                        <DocumentLinks compact target={{ kind: 'task', id: task.id, label: task.title }} />
                         {links.has(task.id) && (
                           <button
                             className="mt-2 flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] font-medium"

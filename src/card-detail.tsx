@@ -701,7 +701,10 @@ export const CardDetail: React.FC<Props> = (props) => {
           )}
         </div>
 
-        <DocumentLinks target={{ kind: 'task', id: task.id, label: task.title }} onLeave={onClose} />
+        <section className="dv-detail-section">
+          <h3 className="dv-detail-h">Documents</h3>
+          <DocumentLinks target={{ kind: 'task', id: task.id, label: task.title }} onLeave={onClose} />
+        </section>
         {/* ---------- notes ---------- */}
         <section className="dv-detail-section">
           <h3 className="dv-detail-h">

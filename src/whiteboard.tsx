@@ -1,5 +1,5 @@
 import { DocumentLinks } from './doc-links'
-import type { DocLink } from './lib/documents'
+import { DocumentIndex, type DocLink } from './lib/documents'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -98,6 +98,7 @@ interface El {
   fontSize?: number
   /** background colour; present => sticky note, absent => plain text box */
   note?: string
+  documentPin?: boolean
   taskId?: string
   from?: string
   to?: string
@@ -684,6 +685,16 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     peers,
     setSelection,
   } = useRoom()
+  const documents = React.useContext(DocumentIndex)
+  const pinTitles = React.useMemo(() => {
+    const titles = new Map<string, string>()
+    for (const doc of documents) {
+      for (const link of doc.links) {
+        if (link.kind === 'drawing' && !titles.has(link.id)) titles.set(link.id, doc.title || 'Untitled document')
+      }
+    }
+    return titles
+  }, [documents])
   const taskData = useRoomTasks()
 
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -1089,7 +1100,9 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
           ctx.fillStyle = el.note ? noteInk : resolveColor(el.color, pal.ink)
           ctx.font = `${fs}px ${FONT}`
           ctx.textBaseline = 'top'
-          wrapLines(ctx, el.text ?? '', w - pad * 2).forEach((line, i) =>
+          const title = el.documentPin && pinTitles.get(el.id)
+          const displayText = title ? 'Document\n' + title : el.text ?? ''
+          wrapLines(ctx, displayText, w - pad * 2).forEach((line, i) =>
             ctx.fillText(line, b.minX + pad, b.minY + pad + i * fs * 1.35),
           )
         }
@@ -2509,6 +2522,10 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     const p = toWorld(e)
     const hit = hitTest(p)
     if (!hit) return createText(p, false)
+    if (hit.documentPin && pinTitles.has(hit.id)) {
+      bus.emit('docs:follow-pin', hit.id)
+      return
+    }
     if (hit.type === 'text') beginEdit(hit, false)
     else if (hit.type === 'task') {
       const file = taskFileAt(hit, getBBox(hit, st.map), toLocal(hit, p, st.map))
@@ -2537,6 +2554,26 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     enterFocus,
     exitFocus,
     focusTask,
+    pinDocument({ title, links, done }: { title: string; links: DocLink[]; done: (link: DocLink) => void }) {
+      for (const link of links) {
+        if (link.kind === 'drawing' && st.map.get(link.id)?.documentPin) {
+          api.current.openDrawing(link.id)
+          return
+        }
+      }
+      const c = viewCenter()
+      const pin = fitText({
+        id: uid(), type: 'text', documentPin: true, userId: me.id, fontSize: 16,
+        color: 'auto', note: NOTE_COLORS[0], text: 'Document\n' + title,
+        points: [{ x: c.x - 120, y: c.y - 38 }, { x: c.x + 120, y: c.y + 38 }],
+      })
+      const added = withFocus([pin])
+      setTool('select')
+      commit({ added, removed: [], before: [], after: [] })
+      opAdd(added)
+      setSel(new Set([pin.id]))
+      done({ kind: 'drawing', id: pin.id, label: 'Document pin', pin: true })
+    },
     openDrawing(id: string) {
       const item = st.map.get(id)
       if (!item) return toast('This drawing is no longer on the canvas.')
@@ -2549,7 +2586,7 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     docTargets(): DocLink[] {
       return [
         ...taskData.list.map(t => ({ kind: 'task' as const, id: t.id, label: t.title })),
-        ...st.els.filter(e => e.type !== 'connector' && e.type !== 'task').map(drawingLink),
+        ...st.els.filter(e => e.type !== 'connector' && e.type !== 'task' && !e.documentPin).map(drawingLink),
       ]
     },
     goTo,
@@ -2587,6 +2624,7 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     theme,
     active,
     tool,
+    pinTitles,
     taskData.byId,
     taskData.statusOpt,
     taskData.urgencyOpt,
@@ -2697,6 +2735,7 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
 
   // cross-view events + Electron menu
   useEffect(() => {
+    const offPin = bus.on('canvas:pin-document', (args:Parameters<Api['pinDocument']>[0]) => api.current.pinDocument(args))
     const offTargets = bus.on('docs:list-targets', (respond: (items: DocLink[]) => void) => respond(api.current.docTargets()))
     const offDrawing = bus.on('canvas:open-drawing', (id: string) => api.current.openDrawing(id))
     const offAdd = bus.on('canvas:add-task', ({ taskId }: { taskId: string }) =>
@@ -2713,6 +2752,7 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
       api.current.goTo(c),
     )
     return () => {
+      offPin()
       offTargets()
       offDrawing()
       offAdd()
@@ -3524,7 +3564,7 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
       {touchInput && tool === 'select' && selEls.length > 0 && !showTasks && !editing && (
         <div className="dv-wb-selbar absolute bottom-[84px] left-1/2 z-20 -translate-x-1/2">
           <div className="dv-floating flex items-center gap-0.5 p-1.5" role="toolbar">
-            {selEls.length === 1 && selEls[0].type === 'text' && (
+            {selEls.length === 1 && selEls[0].type === 'text' && !(selEls[0].documentPin && pinTitles.has(selEls[0].id)) && (
               <ToolBtn
                 icon={<Pencil size={18} />}
                 label="Edit text"

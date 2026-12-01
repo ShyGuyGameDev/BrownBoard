@@ -111,6 +111,7 @@ it('keeps tab content and bidirectional links when a room reopens', async () => 
           <DocumentsProvider userId="user">
             <Docs />
             <DocumentLinks target={task} />
+            <DocumentLinks compact target={task} />
           </DocumentsProvider>
         </RoomContext.Provider>,
       ),
@@ -130,13 +131,24 @@ it('keeps tab content and bidirectional links when a room reopens', async () => 
       body.innerHTML = '<h2>Release</h2><ul><li>Review</li></ul>'
       body.dispatchEvent(new Event('input', { bubbles: true }))
     })
+    window.getSelection()?.collapse(body.querySelector('h2')!.firstChild, 7)
+    await act(async () => {
+      body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      )
+    })
+    expect(body.querySelector('h2 + p')).toBeTruthy()
+    expect(window.getSelection()?.anchorNode?.nodeName).toBe('P')
     await click('Add document tab')
     expect(mount.querySelector('[contenteditable]')?.textContent).toBe('')
     await click('Overview')
     expect(mount.querySelector('h2:last-child, h2')).toBeTruthy()
     await click('Link document')
-    await click('Link here')
-    await click('Link item')
+    await act(async () =>
+      mount.querySelector<HTMLButtonElement>('.doc-inline-picker .dv-menu-item')!.click(),
+    )
+    expect(mount.querySelector('.doc-card-badge')?.textContent).toBe('Untitled document')
+    await click('Link drawing')
     await click('Canvas · Sketch')
     await click('Canvas · Sketch')
     expect(opened).toHaveBeenCalledWith('d')
