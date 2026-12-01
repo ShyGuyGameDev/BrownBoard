@@ -580,13 +580,15 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
       className="dv-mobile-bar relative z-30 flex shrink-0 items-center gap-1 border-b pl-1 pr-2"
       style={{ borderColor: 'var(--dv-border)', background: 'var(--dv-panel)' }}
     >
-      <button
-        className="dv-iconbtn shrink-0"
-        aria-label={isGuest ? 'Leave this room' : 'All rooms'}
-        onClick={leave}
-      >
-        {isGuest ? <LogOut size={20} /> : <ArrowLeft size={20} />}
-      </button>
+      {isGuest ? (
+        <button className="dv-iconbtn shrink-0" aria-label="Leave this room" onClick={leave}>
+          <LogOut size={20} />
+        </button>
+      ) : (
+        <button className="dv-home-logo mobile shrink-0" aria-label="All rooms" onClick={leave}>
+          <img src="/brownboard-mark.svg" alt="" className="dv-logo" />
+        </button>
+      )}
       <div className="flex min-w-0 flex-1 flex-col justify-center">
         {roomTitle ??
           (isOwner ? (
@@ -713,23 +715,29 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
             paddingLeft: isElectron && isMac ? 84 : undefined,
           }}
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             {isGuest ? (
-              <button className="dv-btn ghost dv-no-drag" title="Leave this room" onClick={leave}>
-                <LogOut size={14} />
-                Leave
-              </button>
+              <>
+                <img src="/brownboard-mark.svg" alt="" className="dv-logo h-6 w-6 shrink-0" />
+                <button
+                  className="dv-btn ghost dv-no-drag shrink-0"
+                  title="Leave this room"
+                  onClick={leave}
+                >
+                  <LogOut size={14} />
+                  Leave
+                </button>
+              </>
             ) : (
-              <button className="dv-iconbtn dv-no-drag" title="All rooms" onClick={leave}>
-                <ArrowLeft size={16} />
+              <button
+                className="dv-home-logo dv-no-drag"
+                title="All rooms"
+                aria-label="All rooms"
+                onClick={leave}
+              >
+                <img src="/brownboard-mark.svg" alt="" className="dv-logo" />
               </button>
             )}
-            <div
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[13px] font-bold"
-              style={{ background: 'var(--dv-accent)', color: 'var(--dv-accent-fg)' }}
-            >
-              d
-            </div>
             {roomTitle ? (
               roomTitle
             ) : isOwner ? (
