@@ -286,7 +286,7 @@ export function Docs({ active = true }: { active?: boolean }) {
             </h2>
             {store.loaded && (
               <button className="dv-btn primary" onClick={create}>
-                <Plus size={16} />
+                <Plus size={16} aria-hidden="true" />
                 Create document
               </button>
             )}

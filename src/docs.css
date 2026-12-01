@@ -82,7 +82,7 @@
   flex: 1;
 }
 .doc-heading span,
-.doc-empty svg {
+.doc-empty > svg {
   color: var(--dv-muted);
 }
 .doc-heading span,
