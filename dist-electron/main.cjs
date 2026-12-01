@@ -6,17 +6,20 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const electron_1 = require("electron");
 const path_1 = __importDefault(require("path"));
 // __dirname is available in CommonJS output.
-const PROTOCOL = 'brownboard';
-const LEGACY_PROTOCOL = 'devboard';
+const PROTOCOL = 'chromatic';
+const LEGACY_PROTOCOLS = ['brownboard', 'devboard'];
 const isMac = process.platform === 'darwin';
+// The data folder is named after the app, so keep the pre-rename one: it holds the sign-in session.
+if (electron_1.app.isPackaged)
+    electron_1.app.setPath('userData', path_1.default.join(electron_1.app.getPath('appData'), 'BrownBoard'));
 let mainWindow = null;
 let pendingRoom = null;
-/** BrownBoard desktop links (including the legacy scheme) -> room id, validated before injection. */
+/** Chromatic desktop links (including the legacy schemes) -> room id, validated before injection. */
 const parseDeepLink = (url) => {
-    const m = url.match(/^(?:brownboard|devboard):\/\/(?:r|join)\/([A-Za-z0-9_-]{3,64})\/?$/);
+    const m = url.match(/^(?:chromatic|brownboard|devboard):\/\/(?:r|join)\/([A-Za-z0-9_-]{3,64})\/?$/);
     return m ? m[1] : null;
 };
-const isDeepLink = (url) => url.startsWith(`${PROTOCOL}://`) || url.startsWith(`${LEGACY_PROTOCOL}://`);
+const isDeepLink = (url) => [PROTOCOL, ...LEGACY_PROTOCOLS].some((scheme) => url.startsWith(`${scheme}://`));
 /** Run a tiny snippet in the renderer. Keeps us from needing any preload changes. */
 const sendToRenderer = (event, detail) => {
     mainWindow?.webContents
@@ -129,18 +132,15 @@ function buildMenu() {
     ];
     electron_1.Menu.setApplicationMenu(electron_1.Menu.buildFromTemplate(template));
 }
-// Register both schemes so existing shared devboard:// links continue to open.
-if (process.defaultApp) {
-    if (process.argv.length >= 2) {
-        const appPath = process.execPath;
-        const appArgs = [path_1.default.resolve(process.argv[1])];
-        electron_1.app.setAsDefaultProtocolClient(PROTOCOL, appPath, appArgs);
-        electron_1.app.setAsDefaultProtocolClient(LEGACY_PROTOCOL, appPath, appArgs);
+// Register every scheme so existing shared brownboard:// and devboard:// links continue to open.
+for (const scheme of [PROTOCOL, ...LEGACY_PROTOCOLS]) {
+    if (process.defaultApp) {
+        if (process.argv.length >= 2)
+            electron_1.app.setAsDefaultProtocolClient(scheme, process.execPath, [path_1.default.resolve(process.argv[1])]);
     }
-}
-else {
-    electron_1.app.setAsDefaultProtocolClient(PROTOCOL);
-    electron_1.app.setAsDefaultProtocolClient(LEGACY_PROTOCOL);
+    else {
+        electron_1.app.setAsDefaultProtocolClient(scheme);
+    }
 }
 // macOS delivers deep links here (possibly before the window exists).
 electron_1.app.on('open-url', (event, url) => {
