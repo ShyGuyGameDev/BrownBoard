@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Kanban,
+  FileText,
   LoaderCircle,
   LogIn,
   LogOut,
@@ -13,6 +14,7 @@ import {
   Share2,
   Sun,
 } from 'lucide-react'
+import { Docs, DocumentsProvider } from './docs'
 import { Whiteboard } from './whiteboard'
 import { KanbanBoard } from './kanban'
 import { RoomProvider } from './lib/room'
@@ -74,7 +76,7 @@ import {
   SaveRoomForm,
 } from './room-settings.tsx'
 
-type Page = 'board' | 'canvas'
+type Page = 'board' | 'canvas' | 'docs'
 
 const isMac = /Mac/i.test(navigator.platform)
 
@@ -452,7 +454,7 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
 
   const go = useCallback((p: Page) => setPage(p), [])
 
-  // Navigation: 1 / 2 (when not typing), Ctrl/Cmd+1 / 2 anywhere, plus bus + Electron menu events.
+  // Navigation: 1–3 (when not typing), Ctrl/Cmd+1–3 anywhere, plus bus + Electron menu events.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
@@ -463,11 +465,14 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
       } else if (e.key === '2') {
         e.preventDefault()
         go('canvas')
+      } else if (e.key === '3') {
+        e.preventDefault()
+        go('docs')
       }
     }
     const onNavigate = (e: Event) => {
       const target = (e as CustomEvent).detail
-      if (target === 'board' || target === 'canvas') go(target)
+      if (target === 'board' || target === 'canvas' || target === 'docs') go(target)
     }
     const onShare = () => openShare()
     window.addEventListener('keydown', onKey)
@@ -526,7 +531,7 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
   }
 
   useEffect(() => {
-    const workspace = page === 'board' ? 'On the board' : 'On the whiteboard'
+    const workspace = page === 'board' ? 'On the board' : page === 'docs' ? 'In documents' : 'On the whiteboard'
     setActivity('workspace', workspace, 1)
     const overlay = profileOpen
       ? 'Editing profile settings'
@@ -776,6 +781,16 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
               Canvas
               <span className="dv-kbd">2</span>
             </button>
+            <button
+              role="tab"
+              aria-selected={page === 'docs'}
+              data-active={page === 'docs'}
+              onClick={() => go('docs')}
+            >
+              <FileText size={15} />
+              Docs
+              <span className="dv-kbd">3</span>
+            </button>
           </div>
 
           <div className="flex-1" />
@@ -903,7 +918,7 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
         </header>
       )}
 
-      {/* Both views stay mounted so switching is instant and nothing loses its state or connection. */}
+      {/* The views stay mounted so switching is instant and nothing loses its state or connection. */}
       <main className="relative min-h-0 flex-1">
         <div className="dv-page absolute inset-0" data-active={page === 'board'}>
           <KanbanBoard active={page === 'board'} />
@@ -911,9 +926,12 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
         <div className="dv-page absolute inset-0" data-active={page === 'canvas'}>
           <Whiteboard active={page === 'canvas'} theme={theme} />
         </div>
+        <div className="dv-page absolute inset-0" data-active={page === 'docs'}>
+          <Docs active={page === 'docs'} />
+        </div>
       </main>
 
-      {/* Phones: the two views are tabs at the bottom, where a thumb reaches. */}
+      {/* Phones: the views are tabs at the bottom, where a thumb reaches. */}
       {isMobile && (
         <nav className="dv-tabbar" role="tablist" aria-label="Views">
           <button
@@ -933,6 +951,15 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
           >
             <PenTool size={22} />
             Canvas
+          </button>
+          <button
+            role="tab"
+            aria-selected={page === 'docs'}
+            data-active={page === 'docs'}
+            onClick={() => go('docs')}
+          >
+            <FileText size={22} />
+            Docs
           </button>
         </nav>
       )}
@@ -1076,7 +1103,9 @@ const RoomGate: React.FC<{ roomId: string; userId: string; isGuest: boolean }> =
       isCreator={gate.room.isCreator}
       hasOwner={gate.room.hasOwner}
     >
-      <Shell openOnEnter={openOnEnter} />
+      <DocumentsProvider key={userId} userId={userId}>
+        <Shell openOnEnter={openOnEnter} />
+      </DocumentsProvider>
     </RoomProvider>
   )
 }

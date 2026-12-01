@@ -1,3 +1,5 @@
+import { DocumentLinks } from './doc-links'
+import type { DocLink } from './lib/documents'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -106,6 +108,12 @@ interface El {
   /** rotation in radians (clockwise) about the item's centre; strokes are rotated by moving their points */
   rot?: number
 }
+
+const drawingLink = (e: El): DocLink => ({
+  kind: 'drawing',
+  id: e.id,
+  label: e.name || e.text?.slice(0, 64) || (e.shapeKind || e.type) + ' · ' + e.id.slice(0, 6),
+})
 
 interface Entry {
   added: El[]
@@ -2529,6 +2537,21 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
     enterFocus,
     exitFocus,
     focusTask,
+    openDrawing(id: string) {
+      const item = st.map.get(id)
+      if (!item) return toast('This drawing is no longer on the canvas.')
+      exitFocus()
+      setTool('select')
+      setSel(new Set([id]))
+      animateTo(viewForItems([item]))
+      requestDraw()
+    },
+    docTargets(): DocLink[] {
+      return [
+        ...taskData.list.map(t => ({ kind: 'task' as const, id: t.id, label: t.title })),
+        ...st.els.filter(e => e.type !== 'connector' && e.type !== 'task').map(drawingLink),
+      ]
+    },
     goTo,
   }
   type Api = typeof handlers
@@ -2674,6 +2697,8 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
 
   // cross-view events + Electron menu
   useEffect(() => {
+    const offTargets = bus.on('docs:list-targets', (respond: (items: DocLink[]) => void) => respond(api.current.docTargets()))
+    const offDrawing = bus.on('canvas:open-drawing', (id: string) => api.current.openDrawing(id))
     const offAdd = bus.on('canvas:add-task', ({ taskId }: { taskId: string }) =>
       api.current.addTaskCard(taskId),
     )
@@ -2688,6 +2713,8 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
       api.current.goTo(c),
     )
     return () => {
+      offTargets()
+      offDrawing()
       offAdd()
       offHist()
       offFocus()
@@ -3125,6 +3152,13 @@ export const Whiteboard: React.FC<{ active?: boolean; theme?: 'light' | 'dark' }
         </div>
       )}
 
+      {selEls.length === 1 && selEls[0].type !== 'connector' && (
+        <div className="doc-canvas-links dv-floating">
+          <DocumentLinks target={selEls[0].taskId
+            ? { kind: 'task', id: selEls[0].taskId, label: taskData.byId.get(selEls[0].taskId)?.title || 'Task' }
+            : drawingLink(selEls[0])} />
+        </div>
+      )}
       {singleFile && (
         <div className="dv-floating dv-wb-panel absolute left-4 top-1/2 z-20 flex w-[196px] -translate-y-1/2 flex-col gap-2 p-3.5">
           <span className="dv-label truncate" title={singleFile.name}>

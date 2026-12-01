@@ -19,7 +19,7 @@ export interface Peer {
 }
 
 export interface PeerPlace {
-  page?: 'board' | 'canvas'
+  page?: 'board' | 'canvas' | 'docs'
   /** The card they have open on the board. */
   card?: string | null
   /** The middle of their canvas view (world coordinates) and their zoom. */

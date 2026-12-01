@@ -133,6 +133,7 @@ function buildMenu() {
       submenu: [
         { label: 'Board', accelerator: 'CmdOrCtrl+1', click: () => sendToRenderer('devboard:navigate', 'board') },
         { label: 'Canvas', accelerator: 'CmdOrCtrl+2', click: () => sendToRenderer('devboard:navigate', 'canvas') },
+        { label: 'Docs', accelerator: 'CmdOrCtrl+3', click: () => sendToRenderer('devboard:navigate', 'docs') },
       ],
     },
     { role: 'viewMenu' },

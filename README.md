@@ -43,6 +43,8 @@ VITE_SUPABASE_URL=<your_supabase_url>
 VITE_SUPABASE_ANON_KEY=<your_supabase_anon_key>
 ```
 
+Room documents require the [room documents migration](supabase/migrations/20261201_room_documents.sql) on the room’s Supabase project. The editor uses the existing private room channel for live text and cursors.
+
 ## Tech stack
 
 - React + TypeScript + Vite

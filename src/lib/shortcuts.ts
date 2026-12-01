@@ -27,6 +27,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: ['Enter'], alt: ['e'], label: 'Open the selected card' },
       { keys: ['Esc'], label: 'Close the card, menu or dialog' },
       { keys: ['1'], alt: ['2'], label: 'Board or canvas' },
+      { keys: ['3'], label: 'Open documents' },
       { keys: ['v'], label: 'Switch between board and calendar' },
     ],
   },

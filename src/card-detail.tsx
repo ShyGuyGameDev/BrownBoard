@@ -1,3 +1,4 @@
+import { DocumentLinks } from './doc-links'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
@@ -700,6 +701,7 @@ export const CardDetail: React.FC<Props> = (props) => {
           )}
         </div>
 
+        <DocumentLinks target={{ kind: 'task', id: task.id, label: task.title }} onLeave={onClose} />
         {/* ---------- notes ---------- */}
         <section className="dv-detail-section">
           <h3 className="dv-detail-h">

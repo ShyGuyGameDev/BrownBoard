@@ -1,0 +1,307 @@
+.doc-workspace {
+  height: 100%;
+  display: flex;
+  background: var(--dv-bg);
+  color: var(--dv-text);
+}
+.doc-library {
+  width: clamp(160px, 20vw, 250px);
+  flex-shrink: 0;
+  padding: 18px 12px;
+  border-right: 1px solid var(--dv-border);
+  background: var(--dv-panel);
+  overflow: auto;
+}
+.doc-library header,
+.doc-heading,
+.doc-toolbar,
+.doc-tabs,
+.doc-linked,
+.doc-notice,
+.doc-backlinks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.doc-library header {
+  justify-content: space-between;
+  padding-left: 8px;
+  font-weight: 650;
+}
+.doc-file-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  margin: 4px 0;
+  border-radius: var(--dv-radius-md);
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+}
+.doc-file-list span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.doc-file-list svg {
+  flex: none;
+}
+.doc-file-list [data-active='true'],
+.doc-tabs [aria-selected='true'] {
+  background: var(--dv-accent-soft);
+  color: var(--dv-text);
+  font-weight: 600;
+}
+.doc-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+.doc-heading,
+.doc-section-heading,
+.doc-tabs,
+.doc-toolbar,
+.doc-linked {
+  padding: 8px clamp(12px, 3vw, 40px);
+  background: var(--dv-panel);
+}
+.doc-heading {
+  padding-top: 16px;
+}
+.doc-heading input,
+.doc-section-heading input {
+  min-width: 0;
+  background: transparent;
+  font-weight: 650;
+}
+.doc-heading input {
+  font-size: 20px;
+  flex: 1;
+}
+.doc-heading span,
+.doc-empty svg {
+  color: var(--dv-muted);
+}
+.doc-heading span,
+.doc-linked {
+  font-size: 12px;
+}
+.doc-section-heading input {
+  width: 100%;
+  font-size: 16px;
+}
+.doc-tabs {
+  border-bottom: 1px solid var(--dv-border);
+  overflow-x: auto;
+  flex: none;
+}
+.doc-tabs button {
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  border-radius: var(--dv-radius-sm);
+}
+.doc-toolbar {
+  flex-wrap: wrap;
+  gap: 2px;
+  border-block: 1px solid var(--dv-border);
+}
+.doc-toolbar select {
+  width: auto;
+  margin-right: 8px;
+}
+.doc-linked,
+.doc-backlinks,
+.doc-notice {
+  flex-wrap: wrap;
+}
+.doc-linked > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--dv-panel-2);
+  padding: 3px 7px;
+  border-radius: var(--dv-radius-md);
+}
+.doc-paper-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: clamp(8px, 3vw, 32px);
+}
+.doc-paper {
+  max-width: 820px;
+  min-height: 100%;
+  margin: auto;
+  padding: clamp(18px, 5vw, 68px);
+  border: 1px solid var(--dv-border);
+  border-radius: var(--dv-radius-lg);
+  background: var(--dv-panel);
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.doc-paper:empty:before {
+  content: 'Start writing, or type / for blocks…';
+  color: var(--dv-muted);
+  pointer-events: none;
+}
+.doc-paper h1,
+.doc-paper h2,
+.doc-paper h3 {
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0.6em 0 0.25em;
+}
+.doc-paper h1 {
+  font-size: 2em;
+}
+.doc-paper h2 {
+  font-size: 1.55em;
+}
+.doc-paper h3 {
+  font-size: 1.2em;
+}
+.doc-paper ul,
+.doc-paper ol {
+  padding-left: 1.65em;
+}
+.doc-paper ul {
+  list-style: disc;
+}
+.doc-paper ol {
+  list-style: decimal;
+}
+.doc-paper table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  margin: 12px 0;
+}
+.doc-paper th,
+.doc-paper td {
+  border: 1px solid var(--dv-border);
+  padding: 6px;
+  text-align: left;
+}
+.doc-paper th,
+.doc-paper pre {
+  background: var(--dv-panel-2);
+}
+.doc-paper blockquote {
+  border-left: 3px solid var(--dv-accent);
+  padding-left: 1em;
+  color: var(--dv-muted);
+}
+.doc-empty {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+}
+.doc-empty h2 {
+  font-weight: 600;
+}
+.doc-picker,
+.doc-notice {
+  background: var(--dv-panel-2);
+  padding: 12px;
+}
+.doc-picker {
+  display: grid;
+  gap: 4px;
+  overflow: auto;
+  max-height: 200px;
+  flex-shrink: 0;
+}
+.doc-picker button {
+  justify-content: start;
+}
+.doc-canvas-links {
+  position: absolute;
+  right: 16px;
+  bottom: 76px;
+  z-index: 18;
+  max-width: min(350px, 80vw);
+  max-height: 25%;
+  overflow: auto;
+  padding: 6px;
+}
+@media (max-width: 700px) {
+  .doc-workspace {
+    flex-direction: column;
+  }
+  .doc-library {
+    width: 100%;
+    padding: 4px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--dv-border);
+    max-height: 110px;
+  }
+  .doc-file-list {
+    display: flex;
+    overflow: auto;
+  }
+  .doc-file-list button {
+    width: auto;
+    max-width: 180px;
+    flex: none;
+  }
+  .doc-paper-scroll {
+    min-height: 170px;
+  }
+  .doc-heading input {
+    font-size: 16px;
+  }
+}
+
+.doc-block-menu {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  background: var(--dv-panel-2);
+}
+.doc-block-menu button {
+  padding: 4px 9px;
+  border-radius: var(--dv-radius-sm);
+  font-size: 13px;
+}
+.doc-block-menu [aria-selected='true'] {
+  background: var(--dv-accent);
+  color: var(--dv-accent-fg);
+}
+
+.doc-sheet {
+  position: relative;
+  min-height: 100%;
+  max-width: 820px;
+  margin: auto;
+  display: flex;
+}
+.doc-sheet .doc-paper {
+  width: 100%;
+  margin: 0;
+  align-self: stretch;
+}
+.doc-remote-cursor {
+  position: absolute;
+  border-left: 2px solid;
+  pointer-events: none;
+  z-index: 2;
+}
+.doc-remote-cursor span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  white-space: nowrap;
+  color: white;
+  font-size: 10px;
+  font-weight: 650;
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+}
