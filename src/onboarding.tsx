@@ -51,6 +51,9 @@ import {
   setGuestAccess,
   setFlash,
   roomBannerUrl,
+  roomAccess,
+  setRoomAccess,
+  resetRoomInvite,
 } from './lib/rooms'
 import {
   type LeaveRoomActions,
@@ -794,7 +797,8 @@ export const InviteScreen: React.FC<{
   const [step, setStep] = useState<'join' | 'account' | 'forgot'>('join')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [accountsOnly, setAccountsOnly] = useState(false)
+  /** Why a guest can't join (accounts only, or only certain email domains); null = they can. */
+  const [accountsOnly, setAccountsOnly] = useState<string | null>(null)
 
   if (deleted) {
     return (
@@ -840,7 +844,10 @@ export const InviteScreen: React.FC<{
       await joinRoom(roomId)
       onHold(false) // member now: the room gate takes over and opens the room
     } catch (err) {
-      if (err instanceof RoomRpcError && err.code === 'guests_disabled') setAccountsOnly(true)
+      if (err instanceof RoomRpcError && err.code === 'guests_disabled')
+        setAccountsOnly('This room only lets in signed-in accounts.')
+      else if (err instanceof RoomRpcError && err.code === 'domain_not_allowed')
+        setAccountsOnly(err.message)
       else setError(errorText(err))
       setBusy(false)
     }
@@ -858,7 +865,7 @@ export const InviteScreen: React.FC<{
       {accountsOnly ? (
         <Alert tone="info">
           <div className="flex flex-col gap-2">
-            <span>This room only lets in signed-in accounts.</span>
+            <span>{accountsOnly}</span>
             <button
               type="button"
               className="dv-btn primary self-start"
@@ -906,6 +913,7 @@ export const JoinRoomScreen: React.FC<{
   const { isGuest, signOut } = useAuth()
   const code = error instanceof RoomRpcError ? error.code : null
   const accountsOnly = code === 'guests_disabled'
+  const wrongDomain = code === 'domain_not_allowed'
   const missing = deleted || code === 'not_found' || code === 'deleted'
   return (
     <AuthLayout>
@@ -934,6 +942,12 @@ export const JoinRoomScreen: React.FC<{
         </p>
       </div>
       {/* Signing out of the guest session brings back the link's sign-in screen. */}
+      {wrongDomain && (
+        <button className="dv-btn primary lg block" onClick={signOut}>
+          <UserRound size={16} />
+          {isGuest ? 'Sign in or create an account' : 'Use a different account'}
+        </button>
+      )}
       {accountsOnly && isGuest && (
         <button className="dv-btn primary lg block" onClick={signOut}>
           <UserRound size={16} />
@@ -1154,7 +1168,14 @@ const RoomCardMenu: React.FC<{
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(buildShareLink(room.roomId))
+      // The owner's link carries the invite code (needed when only they may invite people).
+      const code = room.isOwner
+        ? await roomAccess(room.roomId).then(
+            (a) => a.inviteCode,
+            () => null,
+          )
+        : null
+      await navigator.clipboard.writeText(buildShareLink(room.roomId, code))
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
     } catch {
@@ -2178,6 +2199,17 @@ export const RoomsHome: React.FC = () => {
       setRooms(
         (rs) => rs?.map((r) => (r.roomId === room.roomId ? { ...r, allowGuests: allow } : r)) ?? rs,
       )
+    },
+    access: {
+      load: () => roomAccess(room.roomId),
+      set: (change) =>
+        actAndNotify(
+          room.roomId,
+          () => setRoomAccess(room.roomId, change),
+          'room:access',
+          (a) => ({ invitePolicy: a.invitePolicy, listsOwnerOnly: a.listsOwnerOnly }),
+        ),
+      resetInvite: () => resetRoomInvite(room.roomId),
     },
     remove: async () => {
       await actAndNotify(room.roomId, () => deleteRoom(room.roomId), 'room:deleted')

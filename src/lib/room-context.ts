@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { InvitePolicy } from './rooms'
 
 // Room types, context and hook, kept apart from the provider component so Fast Refresh works.
 
@@ -52,6 +53,12 @@ export interface RoomContextValue {
   isCreator: boolean
   /** It belongs to an account (only those rooms can be shared). */
   hasOwner: boolean
+  /** Who can bring new people in (the owner sets it in room settings). */
+  invitePolicy: InvitePolicy
+  setInvitePolicy: (policy: InvitePolicy) => void
+  /** Only the owner can add, change or remove lists. */
+  listsOwnerOnly: boolean
+  setListsOwnerOnly: (on: boolean) => void
   me: Peer
   peers: Peer[]
   status: RoomStatus

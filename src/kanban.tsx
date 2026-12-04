@@ -12,6 +12,7 @@ import {
   Kanban,
   Keyboard,
   LayoutTemplate,
+  Lock,
   Link2,
   MoreHorizontal,
   Pencil,
@@ -65,7 +66,6 @@ import {
   saveFilters,
 } from './lib/filters'
 import { ArchivePanel } from './archive-panel'
-import { ProgressPanel } from './progress-panel'
 import { CalendarView } from './calendar-view'
 import { CardTransferDialog, type TransferMode } from './card-transfer-dialog'
 import { BoardTemplatePicker } from './board-template-picker'
@@ -287,7 +287,20 @@ interface MenuState {
 }
 
 export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) => {
-  const { roomId, roomName, send, on, peers, setActivity, setPlace, setSelection } = useRoom()
+  const {
+    roomId,
+    roomName,
+    send,
+    on,
+    peers,
+    setActivity,
+    setPlace,
+    setSelection,
+    isOwner,
+    listsOwnerOnly,
+  } = useRoom()
+  /** The owner has made lists theirs to change (room settings); cards stay open to everyone. */
+  const listsLocked = listsOwnerOnly && !isOwner
 
   const [categories, setCategories] = useState<Category[]>([])
   const categoriesRef = useRef<Category[]>([])
@@ -314,7 +327,6 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
     tasks: [],
   })
   const [archiveOpen, setArchiveOpen] = useState(false)
-  const [progressOpen, setProgressOpen] = useState(false)
   const [filters, setFilters] = useState<BoardFilters>(() => readFilters(roomId))
   const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null)
   const { user, isGuest } = useAuth()
@@ -2070,7 +2082,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
 
   const onColumnPointerDown = (e: React.PointerEvent<HTMLElement>, catId: string) => {
     // A press that never became a drag (released elsewhere) is simply replaced.
-    if (e.button !== 0 || colDragRef.current?.started) return
+    if (e.button !== 0 || colDragRef.current?.started || listsLocked) return
     // On a touch screen a swipe across a list's header scrolls the board.
     if (e.pointerType === 'touch') return
     const target = e.target as HTMLElement
@@ -2205,7 +2217,6 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
       openCardId ||
       settingsOpen ||
       archiveOpen ||
-      progressOpen ||
       transfer ||
       helpOpen ||
       boardTemplateOpen ||
@@ -2256,7 +2267,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
     if (key === 'n') {
       done()
       const target = sel?.cat ?? categories[0]
-      if (!target) return setAddingList(true)
+      if (!target) return listsLocked ? undefined : setAddingList(true)
       const input = document.getElementById(`add-card-${target.id}`) as HTMLInputElement | null
       input?.focus()
       input?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -2759,14 +2770,9 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
           <span className="dv-hide-mobile">Filter</span>
           {filterCount > 0 && <span className="dv-count">{filterCount}</span>}
         </button>
-        <button
-          type="button"
-          className="dv-progress-open dv-hide-mobile"
-          title="Progress: who's on which cards and what's changed"
-          onClick={() => setProgressOpen(true)}
-        >
+        <span className="dv-hide-mobile text-xs" style={{ color: 'var(--dv-muted)' }}>
           {totals.done} of {totals.all} done
-        </button>
+        </span>
         <button
           className="dv-iconbtn dv-hide-mobile ml-auto shrink-0"
           title="Keyboard shortcuts (?)"
@@ -2947,8 +2953,12 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
                   data-grip
                   className="dv-col-grip"
                   aria-label={`Move list ${cat.name}. Use the left and right arrow keys.`}
-                  title="Drag to reorder (or focus and use ← →)"
-                  disabled={categories.length < 2}
+                  title={
+                    listsLocked
+                      ? 'Only the owner can reorder lists in this room'
+                      : 'Drag to reorder (or focus and use ← →)'
+                  }
+                  disabled={categories.length < 2 || listsLocked}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowLeft' && catIndex > 0) {
                       e.preventDefault()
@@ -2976,11 +2986,15 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
                 ) : (
                   <h2
                     className="min-w-0 flex-1 truncate text-[13.5px] font-semibold"
-                    title="Double-click to rename"
-                    onDoubleClick={() => setRenamingCat({ id: cat.id, name: cat.name })}
+                    title={listsLocked ? cat.name : 'Double-click to rename'}
+                    onDoubleClick={
+                      listsLocked ? undefined : () => setRenamingCat({ id: cat.id, name: cat.name })
+                    }
                     // Phones have no double-click to speak of: a tap renames.
                     onClick={
-                      isMobile ? () => setRenamingCat({ id: cat.id, name: cat.name }) : undefined
+                      isMobile && !listsLocked
+                        ? () => setRenamingCat({ id: cat.id, name: cat.name })
+                        : undefined
                     }
                   >
                     {cat.name}
@@ -3005,6 +3019,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
                     {filtering ? `${visible.length}/${count}` : count}
                   </span>
                 )}
+                {!listsLocked && (
                 <button
                   className="dv-col-archive dv-iconbtn !h-6 !w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   data-open={listMenu?.catId === cat.id}
@@ -3024,6 +3039,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
                 >
                   <MoreHorizontal size={14} />
                 </button>
+                )}
               </header>
 
               <div className="dv-scroll dv-card-list min-h-[44px] flex-1 overflow-y-auto px-2">
@@ -3452,7 +3468,12 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
 
         {/* Add list */}
         <div className="dv-col-add w-[304px] shrink-0">
-          {addingList ? (
+          {listsLocked ? (
+            <p className="dv-lists-locked">
+              <Lock size={13} aria-hidden />
+              Only the owner can add or change lists in this room.
+            </p>
+          ) : addingList ? (
             <div className="dv-col !max-h-none gap-2 p-2">
               <input
                 autoFocus
@@ -3501,7 +3522,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
               Add list
             </button>
           )}
-          {categories.length === 0 ? (
+          {listsLocked ? null : categories.length === 0 ? (
             <div className="dv-board-empty">
               <LayoutTemplate size={18} aria-hidden />
               <p className="m-0 text-[13px] font-medium">Start from a template</p>
@@ -4213,37 +4234,6 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
           onRestoreList={restoreCategory}
           onDeleteList={deleteCategoryForever}
           onClose={() => setArchiveOpen(false)}
-        />
-      )}
-
-      {progressOpen && (
-        <ProgressPanel
-          cards={categories.flatMap((c) =>
-            c.tasks
-              .filter((t) => !t.isTemplate)
-              .map((t) => ({
-                id: t.id,
-                title: t.title,
-                listName: c.name,
-                memberIds: t.memberIds,
-                dueDate: t.dueDate,
-                done: isTaskDone(crossoffs, t),
-              })),
-          )}
-          archivedTitles={new Map(archived.tasks.map((t) => [t.id, t.title]))}
-          people={assignees}
-          names={{
-            fieldName: (field) => boardFields().find((f) => f.field === field)?.name ?? null,
-            valueLabel: (field, value) => {
-              const f = boardFields().find((x) => x.field === field)
-              return f ? resolveOption(f.options, value, 'status').label : value
-            },
-          }}
-          onOpenCard={(id) => {
-            setProgressOpen(false)
-            setOpenCardId(id)
-          }}
-          onClose={() => setProgressOpen(false)}
         />
       )}
 

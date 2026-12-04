@@ -4,14 +4,72 @@ import { hslToHex } from './highlight'
 export const parseRoomId = (input: string): string | null => {
   const m = input
     .trim()
-    .match(/(?:#\/r\/|(?:chromatic|brownboard|devboard):\/\/(?:join|r)\/|^)([A-Za-z0-9_-]{3,64})\/?$/)
+    .match(
+      /(?:#\/r\/|(?:chromatic|brownboard|devboard):\/\/(?:join|r)\/|^)([A-Za-z0-9_-]{3,64})\/?(?:\?i=[A-Za-z0-9]{8,64})?$/,
+    )
   return m ? m[1] : null
 }
 
+/** `#/r/<id>`, or `#/r/<id>?i=<code>` for the owner's invite link (see inviteCodeFor). */
+const ROOM_HASH = /^#\/r\/([A-Za-z0-9_-]{3,64})\/?(?:\?i=([A-Za-z0-9]{8,64}))?$/
+
 /** The room in the URL (`#/r/<id>`), or null on the home / onboarding screens. */
 export const getRoomIdFromLocation = () => {
-  const m = window.location.hash.match(/^#\/r\/([A-Za-z0-9_-]{3,64})\/?$/)
+  const m = window.location.hash.match(ROOM_HASH)
   return m ? m[1] : null
+}
+
+const INVITE_KEY = 'devboard.invite'
+const INVITE_TTL = 7 * 86_400_000
+
+/**
+ * Keeps the invite code from the URL until the join, since signing in can leave the page
+ * (Google) or carry on in a new tab (a confirmation email). Call when the page loads or the
+ * hash changes.
+ */
+export const rememberInviteFromLocation = () => {
+  const m = window.location.hash.match(ROOM_HASH)
+  if (!m?.[2]) return
+  try {
+    localStorage.setItem(INVITE_KEY, JSON.stringify({ roomId: m[1], code: m[2], at: Date.now() }))
+  } catch {
+    /* storage unavailable: the code in the URL still works on this page */
+  }
+}
+
+/** The invite code for this room, from the URL or saved from it earlier; null for none. */
+export const inviteCodeFor = (roomId: string): string | null => {
+  const m = window.location.hash.match(ROOM_HASH)
+  if (m?.[1] === roomId && m[2]) return m[2]
+  try {
+    const saved = JSON.parse(localStorage.getItem(INVITE_KEY) ?? 'null') as {
+      roomId?: unknown
+      code?: unknown
+      at?: unknown
+    } | null
+    if (
+      saved?.roomId === roomId &&
+      typeof saved.code === 'string' &&
+      typeof saved.at === 'number' &&
+      Date.now() - saved.at < INVITE_TTL
+    )
+      return saved.code
+  } catch {
+    /* nothing saved */
+  }
+  return null
+}
+
+/** Once in the room: drop the saved code, and take it out of the address bar. */
+export const forgetInvite = () => {
+  try {
+    localStorage.removeItem(INVITE_KEY)
+  } catch {
+    /* ignore */
+  }
+  const { hash, pathname, search } = window.location
+  if (hash.includes('?i='))
+    history.replaceState(history.state, '', pathname + search + hash.replace(/\?i=.*$/, ''))
 }
 
 export const goToRoom = (id: string) => {
@@ -45,15 +103,17 @@ export const takeReturnRoom = (): string | null => {
 /**
  * In a browser this is just the current URL. In Electron (file://) there is no public URL,
  * so set VITE_SHARE_BASE_URL to wherever you host the web build; otherwise we fall back to
- * a chromatic:// deep link that opens the desktop app.
+ * a chromatic:// deep link that opens the desktop app. `inviteCode` (the owner's link) is added
+ * as `?i=`, so it still works when only the owner may invite people.
  */
-export const buildShareLink = (roomId: string) => {
+export const buildShareLink = (roomId: string, inviteCode?: string | null) => {
+  const invite = inviteCode ? `?i=${inviteCode}` : ''
   const envBase = import.meta.env.VITE_SHARE_BASE_URL as string | undefined
   const httpBase = window.location.protocol.startsWith('http')
     ? window.location.origin + window.location.pathname
     : ''
   const base = (envBase || httpBase).replace(/#.*$/, '')
-  return base ? `${base}#/r/${roomId}` : `chromatic://r/${roomId}`
+  return base ? `${base}#/r/${roomId}${invite}` : `chromatic://r/${roomId}${invite}`
 }
 
 /** Where the web build lives, for links the desktop app (file://) can't serve itself. */

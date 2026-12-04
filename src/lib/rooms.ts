@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { LIMITS, cleanLine } from './sanitize'
 import { removeRoomBanner, uploadRoomBanner } from './upload'
+import { inviteCodeFor } from './room-links'
 
 const cleanRoomName = (name: string) => cleanLine(name, LIMITS.roomName)
 
@@ -21,7 +22,13 @@ export interface RoomSession {
   isCreator: boolean
   /** It belongs to an account. Rooms made by guests have no owner until claimed. */
   hasOwner: boolean
+  /** Who can bring new people in: anyone with the link, only the owner's link, or nobody. */
+  invitePolicy: InvitePolicy
+  /** Only the owner can add, change or remove lists. */
+  listsOwnerOnly: boolean
 }
+
+export type InvitePolicy = 'anyone' | 'owner' | 'closed'
 
 export interface RoomSummary {
   roomId: string
@@ -52,11 +59,31 @@ export type RoomError =
   | 'pick_owner'
   | 'bad_owner'
   | 'bad_banner'
+  | 'closed'
+  | 'invite_required'
+  | 'domain_not_allowed'
+  | 'bad_domain'
+  | 'too_many_domains'
+  | 'bad_policy'
+
+/** "@a.org", "@a.org or @b.org", "@a.org, @b.org or @c.org". */
+const domainList = (raw: unknown) => {
+  const names = (Array.isArray(raw) ? raw : []).filter((d) => typeof d === 'string').map((d) => `@${d}`)
+  return names.length <= 1
+    ? (names[0] ?? 'certain')
+    : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
 
 export class RoomRpcError extends Error {
   code: RoomError | string
-  constructor(code: RoomError | string) {
-    super(ROOM_ERRORS[code as RoomError] ?? code)
+  constructor(code: RoomError | string, data?: Record<string, unknown>) {
+    super(
+      code === 'domain_not_allowed'
+        ? `This room is only for ${domainList(data?.domains)} accounts. Sign in with one of those to join.`
+        : code === 'bad_domain' && typeof data?.domain === 'string'
+          ? `“${data.domain}” doesn't look like an email domain. Use something like school.org.`
+          : (ROOM_ERRORS[code as RoomError] ?? code),
+    )
     this.code = code
   }
 }
@@ -75,16 +102,24 @@ const ROOM_ERRORS: Record<RoomError, string> = {
   pick_owner: 'Choose someone to take over this room before you leave it.',
   bad_owner: "That person can't take over this room. Choose someone else.",
   bad_banner: 'Choose a valid banner color, pattern, and image.',
+  closed: "This room isn't taking new people right now. Ask its owner.",
+  invite_required: 'Only people the owner invites can join this room. Ask the owner for their link.',
+  domain_not_allowed: 'This room is only for accounts from certain email domains.',
+  bad_domain: "That doesn't look like an email domain. Use something like school.org.",
+  too_many_domains: 'A room can allow up to 10 email domains.',
+  bad_policy: 'Choose who can invite people.',
 }
 
-async function rpc(fn: string, args: Record<string, string | boolean | null>) {
+async function rpc(fn: string, args: Record<string, string | string[] | boolean | null>) {
   const { data, error } = await supabase.rpc(fn, args)
   if (error) throw new Error(error.message)
-  if (!data?.ok) throw new RoomRpcError(data?.error ?? 'unknown')
+  if (!data?.ok) throw new RoomRpcError(data?.error ?? 'unknown', data ?? undefined)
   return data
 }
 
-async function call(fn: string, args: Record<string, string>): Promise<RoomSession> {
+const readPolicy = (v: unknown): InvitePolicy => (v === 'owner' || v === 'closed' ? v : 'anyone')
+
+async function call(fn: string, args: Record<string, string | null>): Promise<RoomSession> {
   const data = await rpc(fn, args)
   return {
     roomId: data.room_id,
@@ -95,11 +130,17 @@ async function call(fn: string, args: Record<string, string>): Promise<RoomSessi
     unnamed: !!data.unnamed,
     isCreator: !!data.is_creator,
     hasOwner: data.has_owner ?? true,
+    invitePolicy: readPolicy(data.invite_policy),
+    listsOwnerOnly: data.lists_owner_only === true,
   }
 }
 
-/** Joins the room a share link points to. The link is all you need. */
-export const joinRoom = (roomId: string) => call('join_room', { p_room_id: roomId })
+/**
+ * Joins the room a share link points to. The owner's link also carries an invite code, needed
+ * when only the owner may invite people.
+ */
+export const joinRoom = (roomId: string) =>
+  call('join_room', { p_room_id: roomId, p_invite: inviteCodeFor(roomId) })
 
 /** A room with no name yet, to get going right away. Name it with saveRoom. */
 export const createQuickRoom = () => call('create_quick_room', {})
@@ -187,6 +228,47 @@ export const renameRoom = async (roomId: string, name: string): Promise<string> 
 export const setGuestAccess = async (roomId: string, allow: boolean) => {
   await rpc('set_room_guest_access', { p_room_id: roomId, p_allow: allow })
 }
+
+/** The owner's access rules for a room (see 20261203_owner_controls_and_stats.sql). */
+export interface RoomAccess {
+  invitePolicy: InvitePolicy
+  /** Goes in the owner's share link; only the owner can read it. */
+  inviteCode: string
+  /** Lower-case domains, like "school.org". Empty = any email. */
+  allowedDomains: string[]
+  listsOwnerOnly: boolean
+}
+
+const readAccess = (data: Record<string, unknown>): RoomAccess => ({
+  invitePolicy: readPolicy(data.invite_policy),
+  inviteCode: typeof data.invite_code === 'string' ? data.invite_code : '',
+  allowedDomains: Array.isArray(data.allowed_domains)
+    ? data.allowed_domains.filter((d): d is string => typeof d === 'string')
+    : [],
+  listsOwnerOnly: data.lists_owner_only === true,
+})
+
+/** Owner only. */
+export const roomAccess = async (roomId: string) =>
+  readAccess(await rpc('room_access', { p_room_id: roomId }))
+
+/** Owner only: changes the rules given, keeps the rest. */
+export const setRoomAccess = async (
+  roomId: string,
+  change: { invitePolicy?: InvitePolicy; allowedDomains?: string[]; listsOwnerOnly?: boolean },
+) =>
+  readAccess(
+    await rpc('set_room_access', {
+      p_room_id: roomId,
+      p_invite_policy: change.invitePolicy ?? null,
+      p_allowed_domains: change.allowedDomains ?? null,
+      p_lists_owner_only: change.listsOwnerOnly ?? null,
+    }),
+  )
+
+/** Owner only: a new invite code, so links with the old one stop working. */
+export const resetRoomInvite = async (roomId: string) =>
+  readAccess(await rpc('reset_room_invite', { p_room_id: roomId }))
 
 export async function setRoomBanner(
   roomId: string,

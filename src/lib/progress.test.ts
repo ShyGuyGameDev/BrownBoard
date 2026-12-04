@@ -62,8 +62,8 @@ describe('cardsCsv', () => {
       [card('c1', ['a', 'b'], { title: '=SUM(A1)', listName: 'Doing, now', dueDate: '2026-12-10' })],
       people,
     )
-    const lines = csv.replace('﻿', '').trim().split('\r\n')
-    expect(lines[0]).toBe('Card,List,People,Done,Due date,Overdue')
-    expect(lines[1]).toBe(`'=SUM(A1),"Doing, now","Ali, bea",No,2026-12-10,No`)
+    const lines = csv.replace('\uFEFF', '').trim().split('\r\n')
+    expect(lines[0]).toBe('Card,List,People,Done,Finished on,Due date,Overdue')
+    expect(lines[1]).toBe(`'=SUM(A1),"Doing, now","Ali, bea",No,,2026-12-10,No`)
   })
 })

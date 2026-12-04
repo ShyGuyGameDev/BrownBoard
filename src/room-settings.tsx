@@ -1,8 +1,14 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { Check, ImagePlus, LogOut, Search, UserRoundCog } from 'lucide-react'
+import { Check, ImagePlus, LogOut, RefreshCw, Search, UserRoundCog } from 'lucide-react'
 import { Avatar } from './avatar'
 import { colorFor } from './lib/room-links'
-import { roomBannerUrl, type RoomPerson, type RoomSummary } from './lib/rooms'
+import {
+  roomBannerUrl,
+  type InvitePolicy,
+  type RoomAccess,
+  type RoomPerson,
+  type RoomSummary,
+} from './lib/rooms'
 import { relative } from './lib/time'
 
 const errorText = (e: unknown) =>
@@ -13,6 +19,16 @@ export interface RoomSettingsActions {
   rename: (name: string) => Promise<string>
   setGuestAccess: (allow: boolean) => Promise<void>
   remove: () => Promise<void>
+  /** Who can invite, allowed email domains and list editing (see RoomAccessSection). */
+  access: RoomAccessActions
+}
+
+export interface RoomAccessActions {
+  load: () => Promise<RoomAccess>
+  /** Changes the rules given; returns all of them as saved. */
+  set: (change: Partial<Omit<RoomAccess, 'inviteCode'>>) => Promise<RoomAccess>
+  /** A new invite code: the owner's old link stops letting new people in. */
+  resetInvite: () => Promise<RoomAccess>
 }
 
 export interface LeaveRoomActions {
@@ -343,6 +359,8 @@ export const RoomSettingsForm: React.FC<{
         </p>
       </div>
 
+      <RoomAccessSection actions={actions.access} allowGuests={allowGuests} />
+
       {leave}
 
       <form
@@ -376,6 +394,220 @@ export const RoomSettingsForm: React.FC<{
           </button>
         </div>
       </form>
+
+      {error && (
+        <p className="m-0 text-xs" role="alert" style={{ color: 'var(--dv-danger)' }}>
+          {error}
+        </p>
+      )}
+      {saved && (
+        <p className="m-0 text-xs" role="status" style={{ color: 'var(--dv-success)' }}>
+          {saved}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const INVITE_CHOICES: { value: InvitePolicy; label: string; hint: string }[] = [
+  {
+    value: 'anyone',
+    label: 'Anyone',
+    hint: 'Anyone in the room can share the link, and anyone with it can join.',
+  },
+  {
+    value: 'owner',
+    label: 'Only me',
+    hint: "Only your link works. Others in the room can't invite anyone, and links they pass on won't let people in.",
+  },
+  {
+    value: 'closed',
+    label: 'Nobody',
+    hint: 'No one new can join, even with a link. Everyone already in the room stays.',
+  },
+]
+
+/** "school.org, other.org" (or with @, spaces, new lines) as a list of domains. */
+const splitDomains = (text: string) =>
+  text
+    .split(/[\s,;]+/)
+    .map((d) => d.trim().replace(/^@+/, '').toLowerCase())
+    .filter(Boolean)
+
+/**
+ * Owner only, in room settings: who can invite people, which email domains can join, and
+ * whether everyone or only the owner can change the lists. Saved as soon as they change (the
+ * domains when Save is pressed). These apply to new people; everyone in the room now stays.
+ */
+const RoomAccessSection: React.FC<{ actions: RoomAccessActions; allowGuests: boolean }> = ({
+  actions,
+  allowGuests,
+}) => {
+  const [access, setAccess] = useState<RoomAccess | null>(null)
+  const [domains, setDomains] = useState('')
+  const [busy, setBusy] = useState<'invite' | 'domains' | 'lists' | 'reset' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const domainsId = useId()
+
+  useEffect(() => {
+    let cancelled = false
+    actions
+      .load()
+      .then((a) => {
+        if (cancelled) return
+        setAccess(a)
+        setDomains(a.allowedDomains.join(', '))
+      })
+      .catch((e) => !cancelled && setError(errorText(e)))
+    return () => {
+      cancelled = true
+    }
+    // Loaded once per room: the form is keyed by room.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const run = async (kind: NonNullable<typeof busy>, fn: () => Promise<RoomAccess>, done: string) => {
+    setBusy(kind)
+    setError(null)
+    setSaved(null)
+    try {
+      const next = await fn()
+      setAccess(next)
+      setDomains(next.allowedDomains.join(', '))
+      setSaved(done)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const domainsChanged =
+    !!access && splitDomains(domains).join(',') !== access.allowedDomains.join(',')
+
+  return (
+    <div className="flex flex-col gap-3 border-t pt-3" style={{ borderColor: 'var(--dv-border)' }}>
+      <div className="flex flex-col gap-0.5">
+        <span className="dv-label">Access</span>
+        <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
+          Rules for people joining from now on. Everyone already in the room stays.
+        </p>
+      </div>
+
+      {!access ? (
+        error ? null : (
+          <span className="dv-spinner" style={{ color: 'var(--dv-muted)' }} aria-label="Loading" />
+        )
+      ) : (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium">Who can invite people</span>
+            <div className="dv-seg self-start" role="radiogroup" aria-label="Who can invite people">
+              {INVITE_CHOICES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={access.invitePolicy === c.value}
+                  data-active={access.invitePolicy === c.value}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    access.invitePolicy !== c.value &&
+                    run('invite', () => actions.set({ invitePolicy: c.value }), 'Invite rule saved.')
+                  }
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
+              {INVITE_CHOICES.find((c) => c.value === access.invitePolicy)?.hint}
+            </p>
+            {access.invitePolicy === 'owner' && (
+              <button
+                type="button"
+                className="dv-link self-start text-xs"
+                disabled={busy !== null}
+                onClick={() =>
+                  run(
+                    'reset',
+                    actions.resetInvite,
+                    'New link made. Your old link no longer lets people in.',
+                  )
+                }
+              >
+                <RefreshCw size={11} className="mr-1 inline" aria-hidden />
+                Make a new link (the old one stops working)
+              </button>
+            )}
+          </div>
+
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (domainsChanged)
+                run(
+                  'domains',
+                  () => actions.set({ allowedDomains: splitDomains(domains) }),
+                  splitDomains(domains).length ? 'Email domains saved.' : 'Any email can join now.',
+                )
+            }}
+          >
+            <label className="text-xs font-medium" htmlFor={domainsId}>
+              Allowed email domains
+            </label>
+            <div className="flex gap-2">
+              <input
+                id={domainsId}
+                className="dv-input"
+                value={domains}
+                placeholder="Any email (e.g. school.org)"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setDomains(e.target.value)}
+              />
+              <button className="dv-btn shrink-0" disabled={!domainsChanged || busy !== null}>
+                {busy === 'domains' ? <span className="dv-spinner" /> : 'Save'}
+              </button>
+            </div>
+            <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
+              {access.allowedDomains.length
+                ? `Only accounts with an email at ${access.allowedDomains.map((d) => `@${d}`).join(', ')} (or a subdomain) can join.${allowGuests ? ' Guests can’t join while this is set.' : ''}`
+                : 'Separate several with commas. Leave empty to let any email join.'}
+            </p>
+          </form>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-xs font-medium">Only I can change lists</span>
+              <span className="dv-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={access.listsOwnerOnly}
+                  disabled={busy !== null}
+                  onChange={(e) => {
+                    const on = e.target.checked
+                    run(
+                      'lists',
+                      () => actions.set({ listsOwnerOnly: on }),
+                      on ? 'Only you can change lists now.' : 'Everyone can change lists again.',
+                    )
+                  }}
+                />
+                <span aria-hidden />
+              </span>
+            </label>
+            <p className="m-0 text-[11px] leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
+              {access.listsOwnerOnly
+                ? "Others can still add, edit and move cards, but can't add, rename, reorder or remove lists."
+                : 'Everyone in the room can add, rename, reorder and remove lists.'}
+            </p>
+          </div>
+        </>
+      )}
 
       {error && (
         <p className="m-0 text-xs" role="alert" style={{ color: 'var(--dv-danger)' }}>

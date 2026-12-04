@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  ChartColumnIncreasing,
   Check,
   Copy,
   Kanban,
@@ -17,12 +18,15 @@ import {
 import { Docs, DocumentsProvider } from './docs'
 import { Whiteboard } from './whiteboard'
 import { KanbanBoard } from './kanban'
+import { StatsPage } from './stats-page'
 import { RoomProvider } from './lib/room'
 import {
   buildShareLink,
+  forgetInvite,
   getRoomIdFromLocation,
   goHome,
   goToRoom,
+  rememberInviteFromLocation,
   takeReturnRoom,
 } from './lib/room-links'
 import { useRoom, type Peer } from './lib/room-context'
@@ -46,11 +50,14 @@ import {
   joinRoom,
   leaveRoom,
   renameRoom,
+  resetRoomInvite,
+  roomAccess,
   roomInviteInfo,
   roomPeople,
   saveRoom,
   setFlash,
   setGuestAccess,
+  setRoomAccess,
 } from './lib/rooms.ts'
 import { useTheme } from './lib/theme.ts'
 import { isMobileNow, useIsMobile } from './lib/viewport.ts'
@@ -123,10 +130,24 @@ const HeaderPopover: React.FC<{
 }
 
 const SharePopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { roomId, roomName, me, unnamed, hasOwner } = useRoom()
+  const { roomId, roomName, me, unnamed, hasOwner, isOwner, invitePolicy } = useRoom()
   const save = useSaveRoom()
   const [copied, setCopied] = useState(false)
-  const link = buildShareLink(roomId)
+  // The owner's link carries the invite code, so it keeps working when only they may invite.
+  // undefined = still loading it; null = none (not the owner, or it couldn't be read).
+  const [code, setCode] = useState<string | null | undefined>(isOwner && !unnamed ? undefined : null)
+  useEffect(() => {
+    if (!isOwner || unnamed) return
+    let cancelled = false
+    roomAccess(roomId).then(
+      (a) => !cancelled && setCode(a.inviteCode || null),
+      () => !cancelled && setCode(null),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [isOwner, unnamed, roomId])
+  const link = buildShareLink(roomId, code)
 
   const copy = async () => {
     try {
@@ -177,22 +198,52 @@ const SharePopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       </HeaderPopover>
     )
 
+  // The owner decides who can invite; everyone else may not have a link to give.
+  if (!isOwner && invitePolicy !== 'anyone')
+    return (
+      <HeaderPopover title="Share" onClose={onClose} className="gap-1">
+        <span className="dv-pop-title text-[13px] font-semibold">
+          {invitePolicy === 'closed' ? 'This room is closed to new people' : 'Only the owner can invite'}
+        </span>
+        <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
+          {invitePolicy === 'closed'
+            ? `The owner of ${roomName} isn't letting anyone new join right now.`
+            : `Ask the owner of ${roomName} to invite people. Links from anyone else won't let them in.`}
+        </p>
+      </HeaderPopover>
+    )
+
   return (
     <HeaderPopover title="Invite your team" onClose={onClose}>
       <div className="flex flex-col gap-2">
         <span className="dv-pop-title text-[13px] font-semibold">Invite your team</span>
         <p className="text-xs leading-relaxed" style={{ color: 'var(--dv-muted)' }}>
-          Anyone with this link can join{' '}
-          <strong style={{ color: 'var(--dv-text)' }}>{roomName}</strong>. It's the only way in.
+          {invitePolicy === 'closed' ? (
+            <>
+              Nobody new can join <strong style={{ color: 'var(--dv-text)' }}>{roomName}</strong>{' '}
+              right now. Change who can invite people in Room settings.
+            </>
+          ) : invitePolicy === 'owner' ? (
+            <>
+              Only people you send this link to can join{' '}
+              <strong style={{ color: 'var(--dv-text)' }}>{roomName}</strong>. Links from others in
+              the room won't work.
+            </>
+          ) : (
+            <>
+              Anyone with this link can join{' '}
+              <strong style={{ color: 'var(--dv-text)' }}>{roomName}</strong>. It's the only way in.
+            </>
+          )}
         </p>
         <div className="flex gap-2">
           <input
             readOnly
-            value={link}
+            value={code === undefined ? 'Getting your link…' : link}
             className="dv-input"
             onFocus={(e) => e.currentTarget.select()}
           />
-          <button className="dv-btn primary shrink-0" onClick={copy}>
+          <button className="dv-btn primary shrink-0" disabled={code === undefined} onClick={copy}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy'}
           </button>
@@ -229,8 +280,18 @@ const SharePopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 /** Owners get the full settings; everyone else signed in gets Leave. */
 const RoomSettingsPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const { roomId, roomName, isOwner, setRoomName, allowGuests, setAllowGuests, send, unnamed } =
-    useRoom()
+  const {
+    roomId,
+    roomName,
+    isOwner,
+    setRoomName,
+    allowGuests,
+    setAllowGuests,
+    setInvitePolicy,
+    setListsOwnerOnly,
+    send,
+    unnamed,
+  } = useRoom()
   const save = useSaveRoom()
 
   const leave: LeaveRoomActions = {
@@ -266,6 +327,17 @@ const RoomSettingsPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       send('room:deleted', {})
       setFlash(`“${roomName}” was deleted.`)
       goHome()
+    },
+    access: {
+      load: () => roomAccess(roomId),
+      set: async (change) => {
+        const a = await setRoomAccess(roomId, change)
+        setInvitePolicy(a.invitePolicy)
+        setListsOwnerOnly(a.listsOwnerOnly)
+        send('room:access', { invitePolicy: a.invitePolicy, listsOwnerOnly: a.listsOwnerOnly })
+        return a
+      },
+      resetInvite: () => resetRoomInvite(roomId),
     },
   }
 
@@ -341,6 +413,8 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
     setIsOwner,
     setRoomName,
     setAllowGuests,
+    setInvitePolicy,
+    setListsOwnerOnly,
     unnamed,
     isCreator,
     hasOwner,
@@ -361,6 +435,9 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
   const [signIn, setSignIn] = useState<SignInReason | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  // The owner's Stats page, over the room (which stays connected underneath).
+  const [statsOpen, setStatsOpen] = useState(false)
+  const showStats = statsOpen && isOwner && !unnamed
   // Phones: the header's extras (people, settings, theme, sign in) live in one sheet.
   const [moreOpen, setMoreOpen] = useState(false)
   const isMobile = useIsMobile()
@@ -417,13 +494,35 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
           /* they'll see it next time they open the room */
         })
     })
+    // The owner changed who can invite or edit lists.
+    const offAccess = on(
+      'room:access',
+      ({ invitePolicy, listsOwnerOnly }: { invitePolicy?: unknown; listsOwnerOnly?: unknown }) => {
+        if (invitePolicy === 'anyone' || invitePolicy === 'owner' || invitePolicy === 'closed')
+          setInvitePolicy(invitePolicy)
+        if (typeof listsOwnerOnly === 'boolean') setListsOwnerOnly(listsOwnerOnly)
+      },
+    )
     return () => {
       offRename()
       offDelete()
       offGuests()
       offOwner()
+      offAccess()
     }
-  }, [on, setRoomName, setAllowGuests, setIsOwner, roomId, roomName, user, isGuest, signOut])
+  }, [
+    on,
+    setRoomName,
+    setAllowGuests,
+    setIsOwner,
+    setInvitePolicy,
+    setListsOwnerOnly,
+    roomId,
+    roomName,
+    user,
+    isGuest,
+    signOut,
+  ])
   const [toastMsg, setToastMsg] = useState<{ message: string; action?: ToastAction } | null>(null)
   const [uploads, setUploads] = useState<Map<number, string>>(() => new Map())
   const toastTimer = useRef<number | null>(null)
@@ -675,6 +774,14 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
         />
       ))}
       <div className="dv-menu-sep" />
+      {isOwner && !unnamed && (
+        <SheetRow
+          icon={<ChartColumnIncreasing size={18} />}
+          label="Room stats"
+          hint="Progress, trends and who's done what"
+          onClick={fromSheet(() => setStatsOpen(true))}
+        />
+      )}
       {(!isGuest || unnamed) && (
         <SheetRow
           icon={<Settings size={18} />}
@@ -884,6 +991,17 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
               )}
             </div>
 
+            {isOwner && !unnamed && (
+              <button
+                className="dv-iconbtn"
+                title="Room stats"
+                aria-label="Room stats"
+                onClick={() => setStatsOpen(true)}
+              >
+                <ChartColumnIncreasing size={16} />
+              </button>
+            )}
+
             {!isGuest && user && <NotificationBell userId={user.id} />}
 
             {(!isGuest || unnamed) && (
@@ -975,6 +1093,8 @@ const Shell: React.FC<{ openOnEnter?: 'share' | 'settings' }> = ({ openOnEnter }
       )}
 
       {roomSheet}
+
+      {showStats && <StatsPage onBack={() => setStatsOpen(false)} />}
 
       {profileOpen && <ProfileSettings onClose={() => setProfileOpen(false)} />}
 
@@ -1077,7 +1197,10 @@ const RoomGate: React.FC<{ roomId: string; userId: string; isGuest: boolean }> =
     claim.current
       .then(() => enterRoom(roomId))
       .catch(() => joinRoom(roomId))
-      .then((room) => !cancelled && setGate({ state: 'in', room }))
+      .then((room) => {
+        forgetInvite()
+        if (!cancelled) setGate({ state: 'in', room })
+      })
       .catch(async (e) => {
         const info = await roomInviteInfo(roomId)
         if (!cancelled) setGate({ state: 'blocked', ...info, error: e })
@@ -1112,6 +1235,8 @@ const RoomGate: React.FC<{ roomId: string; userId: string; isGuest: boolean }> =
       unnamed={gate.room.unnamed}
       isCreator={gate.room.isCreator}
       hasOwner={gate.room.hasOwner}
+      invitePolicy={gate.room.invitePolicy}
+      listsOwnerOnly={gate.room.listsOwnerOnly}
     >
       <DocumentsProvider key={userId} userId={userId}>
         <Shell openOnEnter={openOnEnter} />
@@ -1138,7 +1263,10 @@ const InviteOnboarding: React.FC<{ roomId: string; onHold: (hold: boolean) => vo
 
 const Router: React.FC = () => {
   const { ready, session, isGuest, recovering } = useAuth()
-  const [roomId, setRoomId] = useState(getRoomIdFromLocation)
+  const [roomId, setRoomId] = useState(() => {
+    rememberInviteFromLocation()
+    return getRoomIdFromLocation()
+  })
   // Keeps the invite screen up while a guest session starts and joins (see InviteScreen).
   const [holdInvite, setHoldInvite] = useState(false)
 
@@ -1159,7 +1287,10 @@ const Router: React.FC = () => {
   }, [session, roomId, isGuest])
 
   useEffect(() => {
-    const onHash = () => setRoomId(getRoomIdFromLocation())
+    const onHash = () => {
+      rememberInviteFromLocation()
+      setRoomId(getRoomIdFromLocation())
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])

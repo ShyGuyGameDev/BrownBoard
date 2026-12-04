@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { colorFor } from './room-links'
+import type { InvitePolicy } from './rooms'
 import {
   RoomContext,
   type Handler,
@@ -45,6 +46,8 @@ interface RoomProviderProps {
   unnamed: boolean
   isCreator: boolean
   hasOwner: boolean
+  invitePolicy: InvitePolicy
+  listsOwnerOnly: boolean
   children: React.ReactNode
 }
 
@@ -60,12 +63,16 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
   unnamed: initialUnnamed,
   isCreator,
   hasOwner,
+  invitePolicy: initialInvitePolicy,
+  listsOwnerOnly: initialListsOwnerOnly,
   children,
 }) => {
   const [roomName, setRoomName] = useState(initialRoomName)
   const [isOwner, setIsOwner] = useState(initialIsOwner)
   const [allowGuests, setAllowGuests] = useState(initialAllowGuests)
   const [unnamed, setUnnamed] = useState(initialUnnamed)
+  const [invitePolicy, setInvitePolicy] = useState(initialInvitePolicy)
+  const [listsOwnerOnly, setListsOwnerOnly] = useState(initialListsOwnerOnly)
   // Presence is per tab (so two tabs don't fight over one cursor); colour follows the person.
   const idRef = useRef(crypto.randomUUID())
   const me = useMemo<Peer>(
@@ -356,6 +363,10 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       setUnnamed,
       isCreator,
       hasOwner,
+      invitePolicy,
+      setInvitePolicy,
+      listsOwnerOnly,
+      setListsOwnerOnly,
       me,
       peers,
       status,
@@ -373,6 +384,8 @@ export const RoomProvider: React.FC<RoomProviderProps> = ({
       unnamed,
       isCreator,
       hasOwner,
+      invitePolicy,
+      listsOwnerOnly,
       me,
       peers,
       status,

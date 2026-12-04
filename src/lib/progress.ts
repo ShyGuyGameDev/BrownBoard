@@ -13,6 +13,8 @@ export interface ProgressCard {
   memberIds: string[]
   dueDate: string | null
   done: boolean
+  /** When it was last marked done, if known. */
+  doneAt?: string | null
 }
 
 export interface ProgressPerson {
@@ -101,16 +103,17 @@ const cell = (value: string) => {
 export const cardsCsv = (cards: ProgressCard[], people: ProgressPerson[]) => {
   const names = new Map(people.map((p) => [p.id, p.name]))
   const rows = [
-    ['Card', 'List', 'People', 'Done', 'Due date', 'Overdue'],
+    ['Card', 'List', 'People', 'Done', 'Finished on', 'Due date', 'Overdue'],
     ...cards.map((c) => [
       c.title,
       c.listName,
       c.memberIds.map((id) => names.get(id) ?? 'Someone').join(', '),
       c.done ? 'Yes' : 'No',
+      c.done && c.doneAt ? c.doneAt.slice(0, 10) : '',
       c.dueDate ?? '',
       isOverdue(c) ? 'Yes' : 'No',
     ]),
   ]
   // The byte order mark makes Excel read it as UTF-8.
-  return '﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+  return '\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }

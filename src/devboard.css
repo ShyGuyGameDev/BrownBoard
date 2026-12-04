@@ -2345,6 +2345,316 @@ button.dv-tag {
   color: var(--dv-text);
 }
 
+/* ---------- stats page (owner) ---------- */
+/* Chart colours: the validated reference palette's slots 1 and 2, stepped per theme. */
+.dv-chart {
+  --dv-series-1: #257de0;
+  --dv-series-2: #f47230;
+}
+:root[data-theme='dark'] .dv-chart {
+  --dv-series-1: #338ced;
+  --dv-series-2: #e76624;
+}
+.dv-stats-page {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--dv-bg);
+  animation: dv-fade var(--dv-dur-base) var(--dv-ease);
+}
+.dv-stats-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--dv-border);
+  background: var(--dv-panel);
+}
+.dv-stats-bar h1 {
+  margin: 0;
+  font-size: var(--dv-text-lg);
+  font-weight: var(--dv-weight-semibold);
+}
+.dv-stats-room {
+  color: var(--dv-muted);
+  font-weight: var(--dv-weight-regular);
+}
+.dv-stats-main {
+  display: flex;
+  max-width: 1120px;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  transition: opacity var(--dv-dur-base) var(--dv-ease);
+}
+/* Refetching keeps the last render, dimmed, instead of flashing a loader. */
+.dv-stats-main[data-stale='true'] {
+  opacity: 0.55;
+}
+.dv-stats-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: var(--dv-radius-full);
+  background: var(--dv-panel-2);
+  color: var(--dv-muted);
+  font-size: 10.5px;
+  font-weight: var(--dv-weight-medium);
+  vertical-align: 1px;
+}
+.dv-stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.dv-stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--dv-border);
+  border-radius: var(--dv-radius-md);
+  background: var(--dv-panel);
+}
+.dv-stat-label {
+  color: var(--dv-muted);
+  font-size: var(--dv-text-sm);
+}
+.dv-stat-value {
+  color: var(--dv-text);
+  font-size: var(--dv-text-2xl);
+  font-weight: var(--dv-weight-semibold);
+  line-height: 1.25;
+}
+.dv-stat-value[data-tone='danger'] {
+  color: var(--dv-danger);
+}
+.dv-stat-sub {
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+}
+.dv-stat-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+  font-weight: var(--dv-weight-medium);
+}
+.dv-stat-delta[data-good='true'] {
+  color: var(--dv-success);
+}
+.dv-stat-delta[data-good='false'] {
+  color: var(--dv-danger);
+}
+.dv-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 12px;
+}
+.dv-chart-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--dv-border);
+  border-radius: var(--dv-radius-md);
+  background: var(--dv-panel);
+}
+.dv-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dv-chart-head h3 {
+  margin: 0;
+  font-size: var(--dv-text-md);
+  font-weight: var(--dv-weight-semibold);
+}
+.dv-chart-head p {
+  margin: 2px 0 0;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+}
+.dv-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+}
+.dv-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dv-chart .key.line {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+.dv-chart .key.rect {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.dv-chart-plot {
+  position: relative;
+  width: 100%;
+}
+.dv-chart-plot svg {
+  display: block;
+  overflow: visible;
+  outline: none;
+}
+.dv-chart-plot svg:focus-visible {
+  border-radius: var(--dv-radius-sm);
+  box-shadow: 0 0 0 2px var(--dv-accent);
+}
+.dv-chart-grid line {
+  stroke: var(--dv-border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.dv-chart-grid text,
+.dv-chart-axis text {
+  fill: var(--dv-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dv-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dv-chart-dot {
+  stroke: var(--dv-panel);
+  stroke-width: 2;
+}
+.dv-chart-end {
+  fill: var(--dv-text);
+  font-size: var(--dv-text-xs);
+  font-weight: var(--dv-weight-semibold);
+}
+.dv-chart-cross {
+  stroke: var(--dv-muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.dv-chart-col path {
+  transition: opacity var(--dv-dur-fast) var(--dv-ease);
+}
+.dv-chart-col[data-dim='true'] path {
+  opacity: 0.45;
+}
+.dv-chart-tip {
+  position: absolute;
+  top: 4px;
+  z-index: 1;
+  min-width: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--dv-border);
+  border-radius: var(--dv-radius-md);
+  background: var(--dv-panel);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+  pointer-events: none;
+  font-size: var(--dv-text-xs);
+}
+.dv-chart-tip-title {
+  margin-bottom: 4px;
+  color: var(--dv-muted);
+}
+.dv-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dv-muted);
+}
+.dv-chart-tip-row strong {
+  color: var(--dv-text);
+  font-size: var(--dv-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.dv-chart-table {
+  max-height: 260px;
+  overflow: auto;
+}
+.dv-chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--dv-text-xs);
+}
+.dv-chart-table th,
+.dv-chart-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dv-border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dv-chart-table th:first-child,
+.dv-chart-table td:first-child {
+  text-align: left;
+}
+.dv-chart-table th {
+  position: sticky;
+  top: 0;
+  background: var(--dv-panel);
+  color: var(--dv-muted);
+  font-weight: var(--dv-weight-medium);
+}
+.dv-chart-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dv-chart-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.dv-chart-bars-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--dv-text-sm);
+}
+.dv-chart-bars-track {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.dv-chart-bars-bar {
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+.dv-chart-bars-value {
+  color: var(--dv-text);
+  font-size: var(--dv-text-xs);
+  font-weight: var(--dv-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- legal links (Terms, Privacy) ---------- */
 .dv-legal-note {
   margin: 0;
@@ -2372,30 +2682,25 @@ button.dv-tag {
   color: var(--dv-text);
 }
 
-/* ---------- progress overview ---------- */
-/* The "x of y done" count in the board toolbar: plain text until you point at it. */
-.dv-progress-open {
-  padding: 2px 6px;
-  margin-inline: -6px;
-  border: 0;
-  border-radius: var(--dv-radius-sm);
-  background: none;
+/* ---------- lists the owner has locked ---------- */
+.dv-lists-locked {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--dv-border);
+  border-radius: 14px;
   color: var(--dv-muted);
-  font: inherit;
   font-size: var(--dv-text-xs);
-  cursor: pointer;
+  line-height: 1.5;
 }
-.dv-progress-open:hover,
-.dv-progress-open:focus-visible {
-  background: var(--dv-panel-2);
-  color: var(--dv-text);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
-  text-underline-offset: 2px;
+.dv-lists-locked svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
-.dv-progress {
-  max-width: 680px;
-}
+
+/* ---------- room stats (owner) ---------- */
 .dv-progress-head {
   margin: 0;
   color: var(--dv-muted);
