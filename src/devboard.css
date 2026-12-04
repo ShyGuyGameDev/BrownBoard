@@ -2345,6 +2345,177 @@ button.dv-tag {
   color: var(--dv-text);
 }
 
+/* ---------- legal links (Terms, Privacy) ---------- */
+.dv-legal-note {
+  margin: 0;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+  line-height: 1.5;
+  text-align: center;
+}
+.dv-legal-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+}
+.dv-legal-note a,
+.dv-legal-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+}
+.dv-legal-note a:hover,
+.dv-legal-links a:hover {
+  color: var(--dv-text);
+}
+
+/* ---------- progress overview ---------- */
+/* The "x of y done" count in the board toolbar: plain text until you point at it. */
+.dv-progress-open {
+  padding: 2px 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: var(--dv-radius-sm);
+  background: none;
+  color: var(--dv-muted);
+  font: inherit;
+  font-size: var(--dv-text-xs);
+  cursor: pointer;
+}
+.dv-progress-open:hover,
+.dv-progress-open:focus-visible {
+  background: var(--dv-panel-2);
+  color: var(--dv-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+}
+.dv-progress {
+  max-width: 680px;
+}
+.dv-progress-head {
+  margin: 0;
+  color: var(--dv-muted);
+  font-size: var(--dv-text-xs);
+  font-weight: var(--dv-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dv-progress-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--dv-radius-full);
+  background: var(--dv-panel-2);
+}
+.dv-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dv-success);
+  transition: width var(--dv-dur-base) var(--dv-ease);
+}
+.dv-progress-late {
+  color: var(--dv-danger);
+}
+.dv-progress-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--dv-border);
+  border-radius: var(--dv-radius-md);
+  color: var(--dv-muted);
+  font-size: var(--dv-text-sm);
+  text-align: center;
+}
+.dv-progress-people,
+.dv-progress-cards,
+.dv-progress-feed {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dv-progress-people {
+  gap: 4px;
+}
+.dv-progress-people > li {
+  border: 1px solid var(--dv-border);
+  border-radius: var(--dv-radius-md);
+}
+.dv-progress-people > li[data-open='true'] {
+  border-color: color-mix(in srgb, var(--dv-accent) 45%, var(--dv-border));
+}
+.dv-progress-person {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dv-progress-person:hover {
+  background: var(--dv-panel-2);
+}
+.dv-progress-cards {
+  padding: 0 6px 6px 42px;
+}
+.dv-progress-cards button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--dv-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--dv-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.dv-progress-cards button:hover {
+  background: var(--dv-panel-2);
+}
+.dv-progress-cards [data-done='true'] {
+  color: var(--dv-muted);
+  text-decoration: line-through;
+}
+.dv-progress-feed {
+  gap: 2px;
+}
+.dv-progress-feed > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 2px;
+}
+.dv-progress-feed > li > .dv-avatar-circle {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.dv-progress-cardlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dv-progress-cardlink:hover {
+  color: var(--dv-accent);
+  text-decoration: underline;
+}
+
 /* ---------- archive ---------- */
 .dv-archive-search {
   display: flex;

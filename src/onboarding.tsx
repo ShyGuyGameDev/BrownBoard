@@ -59,7 +59,14 @@ import {
   type RoomSettingsActions,
   RoomSettingsForm,
 } from './room-settings'
-import { buildShareLink, colorFor, goHome, goToRoom, hexColorFor } from './lib/room-links'
+import {
+  buildShareLink,
+  colorFor,
+  goHome,
+  goToRoom,
+  hexColorFor,
+  legalUrl,
+} from './lib/room-links'
 import { cleanHexColor } from './lib/sanitize'
 import { Avatar } from './avatar'
 import { BoardTemplatePicker } from './board-template-picker'
@@ -205,6 +212,33 @@ const BackButton: React.FC<{ onClick: () => void; label?: string }> = ({
     <ArrowLeft size={14} />
     {label}
   </button>
+)
+
+/** A Terms or Privacy link: opens in a new tab (the system browser in the desktop app). */
+const LegalLink: React.FC<{ page: 'terms' | 'privacy'; children: React.ReactNode }> = ({
+  page,
+  children,
+}) => (
+  <a href={legalUrl(page)} target="_blank" rel="noopener noreferrer">
+    {children}
+  </a>
+)
+
+/** "By continuing, you agree to…": small print under the ways in (accounts and guests). */
+const LegalNote: React.FC<{ action?: string }> = ({ action = 'continuing' }) => (
+  <p className="dv-legal-note">
+    By {action}, you agree to our <LegalLink page="terms">Terms of Service</LegalLink> and{' '}
+    <LegalLink page="privacy">Privacy Policy</LegalLink>.
+  </p>
+)
+
+/** Terms · Privacy, for footers and settings. */
+const LegalLinks: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <nav className={`dv-legal-links ${className}`} aria-label="Legal">
+    <LegalLink page="terms">Terms</LegalLink>
+    <span aria-hidden>·</span>
+    <LegalLink page="privacy">Privacy</LegalLink>
+  </nav>
 )
 
 const GoogleIcon = () => (
@@ -427,6 +461,7 @@ const AccountForm: React.FC<{
           {signup ? 'Create account' : 'Sign in'}
         </Submit>
       </form>
+      <LegalNote />
     </div>
   )
 }
@@ -601,7 +636,10 @@ const LandingPage: React.FC<{ onStart: () => void; onSignIn: () => void }> = ({
         <button className="dv-link" onClick={onStart}>Make a room to get started <ArrowRight size={14} /></button>
       </div>
     </section>
-    <footer className="dv-landing-footer">Chromatic</footer>
+    <footer className="dv-landing-footer">
+      <span>Chromatic</span>
+      <LegalLinks />
+    </footer>
   </main>
 )
 
@@ -702,6 +740,7 @@ export const Onboarding: React.FC = () => {
             </button>
           </div>
           {error && <Alert>{error}</Alert>}
+          <LegalNote />
         </>
       )}
 
@@ -838,6 +877,7 @@ export const InviteScreen: React.FC<{
           </p>
         </form>
       )}
+      {!accountsOnly && <LegalNote action="joining" />}
 
       {!accountsOnly && (
         <>
@@ -1756,6 +1796,7 @@ export const ProfileSettings: React.FC<{ onClose: () => void }> = ({ onClose }) 
           Delete account
         </button>
       </div>
+      <LegalLinks className="-mt-2 justify-center" />
       {removingPicture && (
         <RemovePictureDialog
           onClose={() => setRemovingPicture(false)}

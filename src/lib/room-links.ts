@@ -56,6 +56,25 @@ export const buildShareLink = (roomId: string) => {
   return base ? `${base}#/r/${roomId}` : `chromatic://r/${roomId}`
 }
 
+/** Where the web build lives, for links the desktop app (file://) can't serve itself. */
+const PUBLIC_SITE = 'https://chromatic.vercel.app'
+
+/**
+ * The Terms of Service or Privacy Policy page. In a browser it's on this site; in the desktop app
+ * it's on the hosted site (Electron opens http links in the system browser).
+ */
+export const legalUrl = (page: 'terms' | 'privacy') => {
+  if (window.location.protocol.startsWith('http')) return `/${page}.html`
+  const envBase = import.meta.env.VITE_SHARE_BASE_URL as string | undefined
+  let origin = PUBLIC_SITE
+  try {
+    if (envBase) origin = new URL(envBase).origin
+  } catch {
+    /* not a URL: use the public site */
+  }
+  return `${origin}/${page}.html`
+}
+
 /** Avatar letters: first letter of the first two words ("Anonymous Cat" → "AC", "shaayer" → "S"). */
 export const initials = (name: string) => {
   const words = name.trim().split(/\s+/).filter(Boolean)

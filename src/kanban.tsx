@@ -65,6 +65,7 @@ import {
   saveFilters,
 } from './lib/filters'
 import { ArchivePanel } from './archive-panel'
+import { ProgressPanel } from './progress-panel'
 import { CalendarView } from './calendar-view'
 import { CardTransferDialog, type TransferMode } from './card-transfer-dialog'
 import { BoardTemplatePicker } from './board-template-picker'
@@ -313,6 +314,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
     tasks: [],
   })
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const [progressOpen, setProgressOpen] = useState(false)
   const [filters, setFilters] = useState<BoardFilters>(() => readFilters(roomId))
   const [filterMenu, setFilterMenu] = useState<{ x: number; y: number } | null>(null)
   const { user, isGuest } = useAuth()
@@ -2203,6 +2205,7 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
       openCardId ||
       settingsOpen ||
       archiveOpen ||
+      progressOpen ||
       transfer ||
       helpOpen ||
       boardTemplateOpen ||
@@ -2756,9 +2759,14 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
           <span className="dv-hide-mobile">Filter</span>
           {filterCount > 0 && <span className="dv-count">{filterCount}</span>}
         </button>
-        <span className="dv-hide-mobile text-xs" style={{ color: 'var(--dv-muted)' }}>
+        <button
+          type="button"
+          className="dv-progress-open dv-hide-mobile"
+          title="Progress: who's on which cards and what's changed"
+          onClick={() => setProgressOpen(true)}
+        >
           {totals.done} of {totals.all} done
-        </span>
+        </button>
         <button
           className="dv-iconbtn dv-hide-mobile ml-auto shrink-0"
           title="Keyboard shortcuts (?)"
@@ -4205,6 +4213,37 @@ export const KanbanBoard: React.FC<{ active?: boolean }> = ({ active = true }) =
           onRestoreList={restoreCategory}
           onDeleteList={deleteCategoryForever}
           onClose={() => setArchiveOpen(false)}
+        />
+      )}
+
+      {progressOpen && (
+        <ProgressPanel
+          cards={categories.flatMap((c) =>
+            c.tasks
+              .filter((t) => !t.isTemplate)
+              .map((t) => ({
+                id: t.id,
+                title: t.title,
+                listName: c.name,
+                memberIds: t.memberIds,
+                dueDate: t.dueDate,
+                done: isTaskDone(crossoffs, t),
+              })),
+          )}
+          archivedTitles={new Map(archived.tasks.map((t) => [t.id, t.title]))}
+          people={assignees}
+          names={{
+            fieldName: (field) => boardFields().find((f) => f.field === field)?.name ?? null,
+            valueLabel: (field, value) => {
+              const f = boardFields().find((x) => x.field === field)
+              return f ? resolveOption(f.options, value, 'status').label : value
+            },
+          }}
+          onOpenCard={(id) => {
+            setProgressOpen(false)
+            setOpenCardId(id)
+          }}
+          onClose={() => setProgressOpen(false)}
         />
       )}
 
