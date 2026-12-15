@@ -2387,6 +2387,7 @@ export const RoomsHome: React.FC = () => {
           </div>
         )}
       </main>
+      <LegalLinks className="dv-home-footer" />
 
       {settingsRoom && (
         <Modal title="Room settings" onClose={() => setSettingsId(null)}>

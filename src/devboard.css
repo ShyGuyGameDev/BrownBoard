@@ -995,6 +995,8 @@ body.dv-grabbing * {
 
 /* ---------- rooms home ---------- */
 .dv-home {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow-y: auto;
   background: var(--dv-bg);
@@ -1016,9 +1018,16 @@ body.dv-grabbing * {
   display: flex;
   flex-direction: column;
   gap: var(--dv-space-6);
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1120px;
   margin: 0 auto;
   padding: var(--dv-space-8) var(--dv-space-6) var(--dv-space-12);
+}
+/* Terms · Privacy at the bottom of the rooms page. */
+.dv-home-footer {
+  justify-content: center;
+  padding: 0 var(--dv-space-4) var(--dv-space-6);
 }
 .dv-home-head {
   display: flex;
